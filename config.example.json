@@ -1,0 +1,57 @@
+{
+  "brand": {
+    "name": "YOUR BRAND",
+    "website": "https://example.com/",
+    "email": "sales@example.com",
+    "primary_dark": "#17191D",
+    "accent_red": "#C8102E",
+    "iwf_colors": [
+      "#C8102E",
+      "#0052B4",
+      "#F0B400",
+      "#168A45"
+    ]
+  },
+  "paths": {
+    "workspace_root": "./data/workspace",
+    "vault_root": "./data/workspace/vault",
+    "manifest_csv": "./data/workspace/vault/manifest.csv",
+    "output_root": "./data/workspace/outputs",
+    "jianying_root": "./data/workspace/jianying_drafts"
+  },
+  "apis": {
+    "deepseek_base_url": "https://api.deepseek.com",
+    "deepseek_api_key": "",
+    "deepseek_model": "deepseek-chat",
+    "image_base_url": "https://api.openai.com/v1",
+    "image_api_key": "",
+    "image_model": "gpt-image-1"
+  },
+  "publish": {
+    "active_platforms": [
+      "instagram",
+      "facebook",
+      "threads",
+      "youtube",
+      "pinterest"
+    ],
+    "skipped_platforms": [
+      "linkedin"
+    ],
+    "utm_campaign": "brandflow_social",
+    "compliance_text": ""
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "active_brand_id": "ironhue",
+  "integrations": {
+    "metricool_enabled": false,
+    "metricool_api_token": "",
+    "metricool_blog_id": "",
+    "webhook_url": "",
+    "public_base_url": "",
+    "cdn_gh_repo": ""
+  }
+}

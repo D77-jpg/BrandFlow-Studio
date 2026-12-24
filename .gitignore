@@ -1,0 +1,26 @@
+# Local secrets & user-specific configuration (NEVER commit real API keys)
+config.json
+.env
+.env.*
+
+# Runtime brand datasets, projects, uploads, clips & generated caches
+data/
+!data/.gitkeep
+
+# Heavy third-party binaries & GPU model weights (see tools/README.md)
+tools/realesrgan/
+tools/cloudflared/
+
+# Python & IDE artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.vscode/
+.idea/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
