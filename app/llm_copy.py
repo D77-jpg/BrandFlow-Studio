@@ -236,7 +236,7 @@ def generate_voiceover_script(project: Dict[str, Any]) -> Dict[str, Any]:
     model = (cfg["apis"].get("deepseek_model") or "deepseek-flash").strip()
 
     clips = [c for c in (project.get("timeline_clips") or []) if c.get("type") == "video"]
-    n_lines = max(4, min(len(clips) if clips else 6, 8))
+    n_lines = len(clips) if clips else 6
     clip_summary = "\n".join(
         f"Scene {i+1}: {c.get('label','')} | Title: {c.get('step_title','')} | Detail: {c.get('step_sub','')}"
         for i, c in enumerate(clips)

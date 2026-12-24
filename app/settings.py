@@ -1,5 +1,6 @@
 import json
 import re
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -13,6 +14,7 @@ JIANYING_TPL_DIR = ASSETS_DIR / "jianying_template"
 DATA_DIR = STUDIO_ROOT / "data"
 BRANDS_DIR = DATA_DIR / "brands"
 PROJECTS_DIR = DATA_DIR / "projects"
+PROJECT_LOCK = threading.RLock()
 CLIPS_DIR = DATA_DIR / "verified_clips"
 UPLOADS_DIR = DATA_DIR / "uploads"
 CACHE_DIR = DATA_DIR / "cache"
@@ -583,6 +585,11 @@ def _normalize_project(data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def list_projects(brand_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    with PROJECT_LOCK:
+        return _project_summaries(brand_id)
+
+
+def _project_summaries(brand_id: Optional[str]) -> List[Dict[str, Any]]:
     items = []
     for f in sorted(PROJECTS_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
         try:
@@ -622,24 +629,33 @@ def list_projects(brand_id: Optional[str] = None) -> List[Dict[str, Any]]:
 
 
 def load_project(project_id: str) -> Optional[Dict[str, Any]]:
-    p = PROJECTS_DIR / f"{project_id}.json"
-    if not p.exists():
-        return None
-    return _normalize_project(json.loads(p.read_text(encoding="utf-8")))
+    with PROJECT_LOCK:
+        p = PROJECTS_DIR / f"{project_id}.json"
+        if not p.exists():
+            return None
+        return _normalize_project(json.loads(p.read_text(encoding="utf-8")))
 
 
 def save_project(project: Dict[str, Any]) -> Dict[str, Any]:
-    project = _normalize_project(project)
-    project["updated_at"] = int(time.time())
-    project["folder_name"] = f"第{project['issue_no']}期_{project['title_cn']}"
-    p = PROJECTS_DIR / f"{project['id']}.json"
-    p.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
-    return project
+    with PROJECT_LOCK:
+        project = _normalize_project(project)
+        project["updated_at"] = int(time.time())
+        project["revision"] = uuid.uuid4().hex
+        project["folder_name"] = f"第{project['issue_no']}期_{project['title_cn']}"
+        p = PROJECTS_DIR / f"{project['id']}.json"
+        tmp = p.with_suffix(f".{project['revision']}.tmp")
+        try:
+            tmp.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(p)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return project
 
 
 def delete_project(project_id: str) -> bool:
-    p = PROJECTS_DIR / f"{project_id}.json"
-    if p.exists():
-        p.unlink()
-        return True
-    return False
+    with PROJECT_LOCK:
+        p = PROJECTS_DIR / f"{project_id}.json"
+        if p.exists():
+            p.unlink()
+            return True
+        return False

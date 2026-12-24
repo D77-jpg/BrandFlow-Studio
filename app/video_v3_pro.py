@@ -628,7 +628,10 @@ def build_project_v3_pro(
     from app.settings import get_brand_svgs, load_brand
     from app.video_engine import _verify_video
 
-    raw_clips = [c for c in (project.get("timeline_clips") or []) if c.get("type") == "video" and Path(c.get("abs_path", "")).exists()]
+    raw_clips = [c for c in (project.get("timeline_clips") or []) if c.get("type") == "video"]
+    for i, clip in enumerate(raw_clips):
+        if not Path(clip.get("abs_path") or "").is_file():
+            raise ValueError(f"第 {i + 1} 段视频不存在，请重新选择镜头")
     if not raw_clips:
         raise ValueError("V3 广播级模式要求全程真实动态视频镜头，请先在时间轴添加至少 1 段动态视频片段。")
 
@@ -644,7 +647,11 @@ def build_project_v3_pro(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Prepare voiceover lines aligned to timeline video clips
-    lines = [ln.strip() for ln in (voiceover_lines or []) if ln.strip()]
+    lines = [ln.strip() for ln in (voiceover_lines or [])]
+    while lines and not lines[-1]:
+        lines.pop()
+    if len(lines) > len(raw_clips):
+        raise ValueError("旁白行数超过视频镜头数，请合并多出的行后再制作")
     if not lines:
         lines = []
         for idx, c in enumerate(raw_clips):
@@ -654,8 +661,9 @@ def build_project_v3_pro(
 
     if progress_cb:
         progress_cb(10, f"正在生成神经语音解说（{voice}）与逐词时间戳...")
-    seg_specs = [(f"seg_{i:02d}", txt) for i, txt in enumerate(lines)]
+    seg_specs = [(f"seg_{i:02d}", txt) for i, txt in enumerate(lines) if txt]
     vo_meta = generate_voice_segments(seg_specs, work_dir, voice=voice)
+    by_segment = {segment["key"]: segment for segment in vo_meta}
 
     # Build scenes list mapping each clip cleanly to 9:16 crop + auto GPU SR if < 1080p
     scenes: list[dict[str, Any]] = []
@@ -682,9 +690,10 @@ def build_project_v3_pro(
         end_t = float(c.get("end") or (ss + float(c.get("duration") or 3.5)))
         src_dur = max(1.2, end_t - ss)
         # Lock clip duration to matched voice segment if 1-to-1, else clip duration
-        if i < len(vo_meta):
-            target_dur = round(vo_meta[i]["duration"] + (1.45 if i == n_clips - 1 else 0.22), 2)
-            vo_scene_map.append((vo_meta[i]["key"], f"sc_{i:02d}"))
+        segment = by_segment.get(f"seg_{i:02d}")
+        if segment:
+            target_dur = round(segment["duration"] + (1.45 if i == n_clips - 1 else 0.22), 2)
+            vo_scene_map.append((segment["key"], f"sc_{i:02d}"))
         else:
             target_dur = round(float(c.get("duration") or 3.5), 2)
 

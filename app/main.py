@@ -3,10 +3,11 @@ import subprocess
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -27,6 +28,8 @@ from app.settings import (
     CACHE_DIR,
     CAMPAIGN_STATUSES,
     CONTENT_TEMPLATES,
+    PROJECT_LOCK,
+    PROJECTS_DIR,
     STUDIO_ROOT,
     UPLOADS_DIR,
     create_new_brand,
@@ -106,11 +109,12 @@ def _start_job(kind: str, label: str, fn, *args, **kwargs) -> str:
 def _bootstrap_workspace():
     ensure_default_ironhue_brand()
     list_verified_clips("ironhue")
-    existing = list_projects("ironhue")
-    existing_issues = {p.get("issue_no") for p in existing}
-
-    # Ensure Issue #4 exists
-    if 4 not in existing_issues:
+    # Seed only an unused workspace. Later restarts must respect deletions
+    # and intentionally unscheduled issues.
+    initialized = PROJECTS_DIR / ".initialized"
+    if initialized.exists():
+        return
+    if not list_projects("ironhue"):
         p4 = default_project_payload(
             brand_id="ironhue",
             issue_no=4,
@@ -122,8 +126,6 @@ def _bootstrap_workspace():
         )
         save_project(p4)
 
-    # Pre-seed Issue #5 (Mixed Container) so the Campaign Calendar looks rich & ready to roll
-    if 5 not in existing_issues:
         p5 = default_project_payload(
             brand_id="ironhue",
             issue_no=5,
@@ -134,13 +136,7 @@ def _bootstrap_workspace():
             scheduled_date="2027-01-19",
         )
         save_project(p5)
-
-    # Migrate legacy projects cleanly
-    for item in existing:
-        full = load_project(item["id"])
-        if full and not full.get("scheduled_date") and full.get("issue_no") == 4:
-            full["scheduled_date"] = "2027-01-14"
-            save_project(full)
+    initialized.touch()
 
 
 @app.on_event("startup")
@@ -369,21 +365,27 @@ async def api_upload_asset(
     dest_dir = UPLOADS_DIR / brand_id / sub
     dest_dir.mkdir(parents=True, exist_ok=True)
     stem = Path(safe_name).stem
-    dest = dest_dir / f"{stem}_{int(time.time())}{ext}"
-
+    dest = dest_dir / f"{stem}_{int(time.time())}_{uuid.uuid4().hex[:10]}{ext}"
+    # A partial upload must never appear in the asset picker.
+    tmp = dest.with_suffix(".part")
     total_bytes = 0
-    with dest.open("wb") as f:
-        async for chunk in request.stream():
-            total_bytes += len(chunk)
-            f.write(chunk)
+    try:
+        with tmp.open("xb") as f:
+            async for chunk in request.stream():
+                total_bytes += len(chunk)
+                f.write(chunk)
+        if not total_bytes:
+            raise HTTPException(400, "上传内容为空")
+        tmp.rename(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
 
-    if total_bytes == 0:
-        dest.unlink(missing_ok=True)
-        raise HTTPException(400, "上传内容为空")
-
-    # Touch brand upload root mtime & invalidate index cache
     invalidate_vault_cache(brand_id)
-    get_or_create_thumb(str(dest), size=360)
+    try:
+        get_or_create_thumb(str(dest), size=360)
+    except OSError:
+        # The source is safely stored. Leave it available for download/retry.
+        pass
     return {
         "ok": True,
         "file_name": dest.name,
@@ -423,23 +425,52 @@ def api_get_project(project_id: str):
     return p
 
 
+@contextmanager
+def _edit_project(project_id: str):
+    # Only lock the final read/change/write, never a render or network call.
+    with PROJECT_LOCK:
+        current = api_get_project(project_id)
+        yield current
+        save_project(current)
+
+
+def _store_copy(source: dict, changes: dict) -> dict:
+    with _edit_project(source["id"]) as current:
+        copy = current.setdefault("copy", {})
+        for field, value in changes.items():
+            if copy.get(field) == source.get("copy", {}).get(field):
+                copy[field] = value
+    return current
+
+
+def _store_outputs(project_id: str, results: dict, *, status=None, from_statuses=()) -> dict:
+    with _edit_project(project_id) as current:
+        current.setdefault("outputs", {}).update(results)
+        if status and current.get("status") in from_statuses:
+            current["status"] = status
+    return current
+
+
 @app.put("/api/projects/{project_id}")
-def api_update_project(project_id: str, payload: Dict[str, Any]):
-    payload["id"] = project_id
-    return save_project(payload)
+def api_update_project(project_id: str, payload: Dict[str, Any], if_match: Annotated[Optional[str], Header()] = None):
+    with PROJECT_LOCK:
+        current = api_get_project(project_id)
+        if if_match is not None and if_match != f'"{current.get("revision", "0")}"':
+            raise HTTPException(412, "计划已更新，请合并最新修改后保存")
+        payload["id"] = project_id
+        payload["brand_id"] = current["brand_id"]
+        return save_project(payload)
 
 
 @app.patch("/api/projects/{project_id}/status")
 def api_patch_status(project_id: str, req: StatusUpdateReq):
-    p = load_project(project_id)
-    if not p:
-        raise HTTPException(404, "内容计划不存在")
-    p["status"] = req.status
-    if req.scheduled_date is not None:
-        p["scheduled_date"] = req.scheduled_date
-    if req.published_links is not None:
-        p["published_links"] = req.published_links
-    return save_project(p)
+    with _edit_project(project_id) as p:
+        p["status"] = req.status
+        if req.scheduled_date is not None:
+            p["scheduled_date"] = req.scheduled_date
+        if req.published_links is not None:
+            p["published_links"] = req.published_links
+    return p
 
 
 @app.delete("/api/projects/{project_id}")
@@ -530,9 +561,8 @@ def api_generate_copy(project_id: str, req: CopyGenReq):
     if not proj:
         raise HTTPException(404, "内容计划不存在")
     generated = generate_b2b_copy(proj, model_override=req.model or "")
-    proj["copy"].update(generated)
-    save_project(proj)
-    return {"ok": True, "copy": proj["copy"]}
+    saved = _store_copy(proj, generated)
+    return {"ok": True, "copy": saved["copy"]}
 
 
 @app.post("/api/projects/{project_id}/retouch")
@@ -560,16 +590,15 @@ def api_retouch_photo(project_id: str, req: RetouchReq):
             warmth=req.warmth,
             crop_box=req.crop_box,
         )
-        p2 = load_project(project_id)
-        p2.setdefault("i2i_images", []).append(res)
-        picks = p2.setdefault("visual_picks", {})
-        if not picks.get("cover_bg"):
-            picks["cover_bg"] = res["abs_path"]
-        if not picks.get("post45_bg"):
-            picks["post45_bg"] = res["abs_path"]
-        elif not picks.get("pin_bg"):
-            picks["pin_bg"] = res["abs_path"]
-        save_project(p2)
+        with _edit_project(project_id) as p2:
+            p2.setdefault("i2i_images", []).append(res)
+            picks = p2.setdefault("visual_picks", {})
+            if not picks.get("cover_bg"):
+                picks["cover_bg"] = res["abs_path"]
+            if not picks.get("post45_bg"):
+                picks["post45_bg"] = res["abs_path"]
+            elif not picks.get("pin_bg"):
+                picks["pin_bg"] = res["abs_path"]
         return res
 
     if req.mode in ("local_ai_patch", "documentary_hd"):
@@ -604,6 +633,8 @@ def api_crawler_run(req: CrawlRunReq):
         "youtube": "YouTube视频采集",
         "direct_url": "指定链接直采",
     }
+    if req.project_id and req.auto_purify_goal and api_get_project(req.project_id)["brand_id"] != req.brand_id:
+        raise HTTPException(400, "采集品牌与内容计划不一致")
     lbl = f"{mode_labels.get(req.source_mode, '自动采集')} · {req.sku_code}"
 
     def _task(progress_cb=None):
@@ -655,8 +686,9 @@ def api_crawler_run(req: CrawlRunReq):
                     crawl_res.setdefault("logs", []).append(f"[自动净化跳过] {it['file_name']}: {str(exc)[:60]}")
 
             if purified and req.project_id:
-                proj = load_project(req.project_id)
-                if proj:
+                with _edit_project(req.project_id) as proj:
+                    if proj.get("brand_id") != req.brand_id:
+                        raise ValueError("采集品牌与内容计划不一致")
                     proj.setdefault("i2i_images", []).extend(purified)
                     picks = proj.setdefault("visual_picks", {})
                     for p_item in purified:
@@ -668,7 +700,6 @@ def api_crawler_run(req: CrawlRunReq):
                             picks["pin_bg"] = p_item["abs_path"]
                         elif not picks.get("yt169_right"):
                             picks["yt169_right"] = p_item["abs_path"]
-                    save_project(proj)
 
         crawl_res["purified_items"] = purified
         return crawl_res
@@ -718,19 +749,18 @@ def api_auto_purify(project_id: str, req: AutoPurifyReq):
         if not results:
             raise RuntimeError(f"全部处理失败：{'; '.join(errors)}")
 
-        p2 = load_project(project_id)
-        p2.setdefault("i2i_images", []).extend(results)
-        picks = p2.setdefault("visual_picks", {})
-        for res in results:
-            if not picks.get("cover_bg"):
-                picks["cover_bg"] = res["abs_path"]
-            if not picks.get("post45_bg"):
-                picks["post45_bg"] = res["abs_path"]
-            elif not picks.get("pin_bg"):
-                picks["pin_bg"] = res["abs_path"]
-            elif not picks.get("yt169_right"):
-                picks["yt169_right"] = res["abs_path"]
-        save_project(p2)
+        with _edit_project(project_id) as p2:
+            p2.setdefault("i2i_images", []).extend(results)
+            picks = p2.setdefault("visual_picks", {})
+            for res in results:
+                if not picks.get("cover_bg"):
+                    picks["cover_bg"] = res["abs_path"]
+                if not picks.get("post45_bg"):
+                    picks["post45_bg"] = res["abs_path"]
+                elif not picks.get("pin_bg"):
+                    picks["pin_bg"] = res["abs_path"]
+                elif not picks.get("yt169_right"):
+                    picks["yt169_right"] = res["abs_path"]
         return {"count": len(results), "items": results, "errors": errors}
 
     jid = _start_job("auto_purify", lbl, _task)
@@ -753,20 +783,19 @@ def api_run_i2i(project_id: str, req: I2IReq):
             project_id=project_id,
             label=req.label,
         )
-        p2 = load_project(project_id)
-        p2.setdefault("i2i_images", []).append(res)
-        picks = p2.setdefault("visual_picks", {})
-        if not picks.get("post45_bg"):
-            picks["post45_bg"] = res["abs_path"]
-        elif not picks.get("pin_bg"):
-            picks["pin_bg"] = res["abs_path"]
-        elif not picks.get("bonus45_bg"):
-            picks["bonus45_bg"] = res["abs_path"]
-        if not picks.get("cover_bg"):
-            picks["cover_bg"] = res["abs_path"]
-        if not picks.get("yt169_right"):
-            picks["yt169_right"] = res["abs_path"]
-        save_project(p2)
+        with _edit_project(project_id) as p2:
+            p2.setdefault("i2i_images", []).append(res)
+            picks = p2.setdefault("visual_picks", {})
+            if not picks.get("post45_bg"):
+                picks["post45_bg"] = res["abs_path"]
+            elif not picks.get("pin_bg"):
+                picks["pin_bg"] = res["abs_path"]
+            elif not picks.get("bonus45_bg"):
+                picks["bonus45_bg"] = res["abs_path"]
+            if not picks.get("cover_bg"):
+                picks["cover_bg"] = res["abs_path"]
+            if not picks.get("yt169_right"):
+                picks["yt169_right"] = res["abs_path"]
         return res
 
     jid = _start_job("i2i", f"品牌焕新 · {req.label}", _task)
@@ -782,9 +811,7 @@ def api_render_visuals(project_id: str):
     def _task(progress_cb=None):
         p_now = load_project(project_id)
         res = render_all_visuals(p_now, CACHE_DIR / "renders" / project_id, progress_cb=progress_cb)
-        p_now.setdefault("outputs", {})["visuals_map"] = res
-        p_now["outputs"]["last_render_at"] = int(time.time())
-        save_project(p_now)
+        _store_outputs(project_id, {"visuals_map": res, "last_render_at": int(time.time())})
         return res
 
     jid = _start_job("render_visuals", f"渲染视觉图 · {proj['title_cn']}", _task)
@@ -810,9 +837,8 @@ def api_rewrite_field(project_id: str, req: RewriteFieldReq):
     if not proj:
         raise HTTPException(404, "内容计划不存在")
     new_text = rewrite_single_platform_copy(proj, req.field_key, req.action)
-    proj.setdefault("copy", {})[req.field_key] = new_text
-    save_project(proj)
-    return {"field_key": req.field_key, "text": new_text}
+    saved = _store_copy(proj, {req.field_key: new_text})
+    return {"field_key": req.field_key, "text": saved["copy"].get(req.field_key, "")}
 
 
 @app.post("/api/projects/{project_id}/generate_vo_script")
@@ -822,12 +848,16 @@ def api_generate_vo_script(project_id: str):
         raise HTTPException(404, "内容计划不存在")
     res = generate_voiceover_script(proj)
     lines = res.get("lines") or []
-    proj["voiceover_lines"] = lines
-    clips = proj.get("timeline_clips") or []
-    for i, ln in enumerate(lines):
-        if i < len(clips):
-            clips[i]["vo_line"] = ln
-    save_project(proj)
+    if not lines:
+        raise HTTPException(502, "AI 未返回旁白内容")
+    with _edit_project(project_id) as current:
+        if (current.get("timeline_clips") != proj.get("timeline_clips")
+                or current.get("voiceover_lines") != proj.get("voiceover_lines")):
+            raise HTTPException(409, "镜头或旁白已有修改，请确认后重新生成")
+        current["voiceover_lines"] = lines
+        clips = [c for c in current.get("timeline_clips", []) if c.get("type") == "video"]
+        for i, clip in enumerate(clips):
+            clip["vo_line"] = lines[i] if i < len(lines) else ""
     return res
 
 
@@ -840,11 +870,8 @@ def api_build_videos(project_id: str):
     def _task(progress_cb=None):
         p_now = load_project(project_id)
         report = build_all_videos(p_now, CACHE_DIR / "video_work" / project_id, CACHE_DIR / "video_out" / project_id, progress_cb=progress_cb)
-        p_now.setdefault("outputs", {})["video_report"] = report
-        p_now["outputs"]["last_video_at"] = int(time.time())
-        if p_now.get("status") in ("draft", "producing"):
-            p_now["status"] = "pending_review"
-        save_project(p_now)
+        _store_outputs(project_id, {"video_report": report, "last_video_at": int(time.time())},
+                       status="pending_review", from_statuses=("draft", "producing"))
         return report
 
     jid = _start_job("build_videos", f"视频混剪 · {proj['title_cn']}", _task)
@@ -870,11 +897,8 @@ def api_build_videos_v3(project_id: str, req: BuildVideoV3Req):
             outro_sub=req.outro_sub or None,
             progress_cb=progress_cb,
         )
-        p_now.setdefault("outputs", {})["video_report"] = report
-        p_now["outputs"]["last_video_at"] = int(time.time())
-        if p_now.get("status") in ("draft", "producing"):
-            p_now["status"] = "pending_review"
-        save_project(p_now)
+        _store_outputs(project_id, {"video_report": report, "last_video_at": int(time.time())},
+                       status="pending_review", from_statuses=("draft", "producing"))
         return report
 
     jid = _start_job("build_videos_v3", f"V3 广播级出片 · {proj['title_cn']}", _task)
@@ -892,16 +916,17 @@ def api_export_project(project_id: str):
         outputs = p_now.get("outputs", {})
         vmap = outputs.get("visuals_map") or {}
         vrep = outputs.get("video_report") or {}
-        if not vmap or not Path(vmap.get("cover_9x16", "")).exists():
-            if progress_cb:
-                progress_cb(5, "自动补渲染视觉静图...")
-            vmap = render_all_visuals(p_now, CACHE_DIR / "renders" / project_id)
-            p_now.setdefault("outputs", {})["visuals_map"] = vmap
-        if not vrep or not Path(vrep.get("main_9x16", {}).get("file", "")).exists():
+        if not Path((vrep.get("main_9x16") or {}).get("file") or "").is_file():
             raise ValueError("尚未生成视频成品，请先生成视频或运行一键自动流水线。")
+        required = ("cover_9x16", "pin_2x3", "post_4x5", "cover_16x9")
+        if any(not Path(vmap.get(slot) or "").is_file() for slot in required):
+            if progress_cb:
+                progress_cb(5, "正在补齐配图…")
+            vmap = render_all_visuals(p_now, CACHE_DIR / "renders" / project_id)
 
         res = export_release_package(p_now, vmap, vrep, CACHE_DIR / "video_work" / project_id, progress_cb=progress_cb)
-        p_now["outputs"].update({
+        _store_outputs(project_id, {
+            "visuals_map": vmap,
             "last_export_at": int(time.time()),
             "export_dir": res["export_dir"],
             "zip_path": res["zip_path"],
@@ -911,10 +936,7 @@ def api_export_project(project_id: str):
             "overview_jpg": res["overview_jpg"],
             "check_sheet_jpg": res["check_sheet_jpg"],
             "grok_prompt": res["grok_prompt"],
-        })
-        if p_now.get("status") in ("draft", "producing", "pending_review"):
-            p_now["status"] = "approved"
-        save_project(p_now)
+        }, status="approved", from_statuses=("draft", "producing", "pending_review"))
         return res
 
     jid = _start_job("export", f"导出分发包 · {proj['title_cn']}", _task)
@@ -935,22 +957,20 @@ def api_auto_pipeline(project_id: str):
         raise HTTPException(404, "内容计划不存在")
 
     def _task(progress_cb=None):
-        p_now = load_project(project_id)
-        p_now["status"] = "producing"
-        save_project(p_now)
+        with _edit_project(project_id) as p_now:
+            p_now["status"] = "producing"
 
         if not p_now.get("copy", {}).get("yt_title"):
             if progress_cb:
                 progress_cb(12, "阶段 1/4：AI 正在自动撰写全平台英文文案...")
             gen = generate_b2b_copy(p_now)
-            p_now["copy"].update(gen)
-            save_project(p_now)
+            p_now = _store_copy(p_now, gen)
 
         if not p_now.get("timeline_clips"):
             clips = list_verified_clips(p_now.get("brand_id", "ironhue"))
             if not clips:
                 raise ValueError("时间轴为空且当前品牌尚未收藏干净镜头，请先在素材库截取或收藏镜头。")
-            p_now["timeline_clips"] = [
+            timeline = [
                 {
                     "id": uuid.uuid4().hex[:8],
                     "type": "video",
@@ -966,31 +986,30 @@ def api_auto_pipeline(project_id: str):
                 }
                 for c in clips[:4]
             ]
-            # Auto extract opening action frame as cover if no cover picked
+            still = None
             if not p_now.get("visual_picks", {}).get("cover_bg"):
                 still = extract_single_frame(clips[0]["abs_path"], clips[0]["start"] + 0.5, p_now["id"])
-                p_now["visual_picks"]["cover_bg"] = str(still)
-                p_now["visual_picks"]["yt169_left"] = str(still)
-            save_project(p_now)
+            with _edit_project(project_id) as p_now:
+                if not p_now.get("timeline_clips"):
+                    p_now["timeline_clips"] = timeline
+                    if still and not p_now["visual_picks"].get("cover_bg"):
+                        p_now["visual_picks"]["cover_bg"] = str(still)
+                        p_now["visual_picks"]["yt169_left"] = str(still)
 
         if progress_cb:
             progress_cb(30, "阶段 2/4：正在渲染全套社媒封面、图钉与官网规格卡...")
         vmap = render_all_visuals(p_now, CACHE_DIR / "renders" / project_id)
-        p_now["outputs"]["visuals_map"] = vmap
-        p_now["outputs"]["last_render_at"] = int(time.time())
-        save_project(p_now)
+        p_now = _store_outputs(project_id, {"visuals_map": vmap, "last_render_at": int(time.time())})
 
         if progress_cb:
             progress_cb(55, "阶段 3/4：正在混剪 3 规格无黑框沉浸视频并执行黑帧体检...")
         vrep = build_all_videos(p_now, CACHE_DIR / "video_work" / project_id, CACHE_DIR / "video_out" / project_id)
-        p_now["outputs"]["video_report"] = vrep
-        p_now["outputs"]["last_video_at"] = int(time.time())
-        save_project(p_now)
+        p_now = _store_outputs(project_id, {"video_report": vrep, "last_video_at": int(time.time())})
 
         if progress_cb:
             progress_cb(82, "阶段 4/4：正在打包分发 ZIP 与零断链剪映草稿，送入待审核队列...")
         exp = export_release_package(p_now, vmap, vrep, CACHE_DIR / "video_work" / project_id)
-        p_now["outputs"].update({
+        _store_outputs(project_id, {
             "last_export_at": int(time.time()),
             "export_dir": exp["export_dir"],
             "zip_path": exp["zip_path"],
@@ -1000,9 +1019,7 @@ def api_auto_pipeline(project_id: str):
             "overview_jpg": exp["overview_jpg"],
             "check_sheet_jpg": exp["check_sheet_jpg"],
             "grok_prompt": exp["grok_prompt"],
-        })
-        p_now["status"] = "pending_review"
-        save_project(p_now)
+        }, status="pending_review", from_statuses=("draft", "producing"))
         return exp
 
     jid = _start_job("auto_pipeline", f"AI 自动流水线 · {proj['title_cn']}", _task)

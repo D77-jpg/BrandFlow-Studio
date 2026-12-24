@@ -230,9 +230,9 @@ def run_crawl_job(
     sku_obj = next((p for p in (brand.get("product_lines") or []) if p.get("code") == sku_code), None)
     kw_list = [k.strip() for k in re.split(r"[\n,;，；]+", keywords or "") if k.strip()]
     if not kw_list and sku_obj:
-        kw_list = [f"{sku_obj['name']} commercial gym"]
+        kw_list = [sku_obj["name"]]
     if not kw_list:
-        kw_list = ["urethane dumbbells commercial gym"]
+        kw_list = [brand.get("name") or sku_safe]
 
     target_limit = max(1, min(40, int(limit or 12)))
 
@@ -433,12 +433,14 @@ def run_crawl_job(
         urls = [u.strip() for u in (direct_urls or []) if u.strip().startswith("http")]
         log(10, f"开始直采 {len(urls)} 个指定链接...")
         for idx, u in enumerate(urls[:15]):
+            if len(saved_items) >= target_limit:
+                break
             stats["scanned"] += 1
             low = u.lower()
             if "youtube.com" in low or "youtu.be" in low:
                 out_tpl = str(save_dir / f"{sku_safe}_url_{idx:02d}_%(id)s.%(ext)s")
                 dl_opts = {
-                    "quiet": True, "no_warnings": True,
+                    "quiet": True, "no_warnings": True, "noplaylist": True,
                     "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]",
                     "merge_output_format": "mp4", "outtmpl": out_tpl,
                 }

@@ -33,7 +33,12 @@ def _load_index() -> Dict[str, Any]:
 
 
 def _save_index(data: Dict[str, Any]) -> None:
-    PUBLISH_INDEX_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = PUBLISH_INDEX_FILE.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(PUBLISH_INDEX_FILE)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _safe_ascii_name(name: str, fallback_prefix: str = "asset") -> str:
@@ -81,6 +86,23 @@ def get_cdn_base_url() -> Tuple[str, str, str]:
     return f"https://{owner.lower()}.github.io/{repo}", owner, repo
 
 
+def _checked_git(repo_dir: Path, *args: str, timeout: int = 30):
+    result = _run(["git", *args], cwd=repo_dir, timeout=timeout)
+    if result.returncode:
+        raise RuntimeError(f"Git {args[0]} 未完成，请检查分享服务后重试")
+    return result.stdout.strip()
+
+
+def _sync_release(repo_dir: Path, subdir: str, message: str):
+    paths = [subdir]
+    if (repo_dir / ".nojekyll").is_file():
+        paths.append(".nojekyll")
+    _checked_git(repo_dir, "add", "-A", "--", *paths)
+    if _checked_git(repo_dir, "status", "--porcelain", "--", *paths):
+        _checked_git(repo_dir, "commit", "-m", message, "--", *paths)
+        _checked_git(repo_dir, "push", "origin", "main", timeout=180)
+
+
 def _ensure_cdn_repo(owner: str, repo: str, progress_cb=None) -> Path:
     full_repo = f"{owner}/{repo}"
     if progress_cb:
@@ -110,8 +132,11 @@ def _ensure_cdn_repo(owner: str, repo: str, progress_cb=None) -> Path:
         if cl.returncode != 0:
             raise RuntimeError(f"克隆 CDN 仓库失败：{cl.stderr.strip() or cl.stdout.strip()}")
     else:
-        _run(["git", "fetch", "origin", "main", "--depth", "1"], cwd=CDN_REPO_DIR, timeout=40)
-        _run(["git", "reset", "--hard", "origin/main"], cwd=CDN_REPO_DIR, timeout=20)
+        origin = _checked_git(CDN_REPO_DIR, "remote", "get-url", "origin").removesuffix(".git")
+        if not origin.lower().endswith(("/" + full_repo.lower(), ":" + full_repo.lower())):
+            raise ValueError("分享服务与本地记录不一致，请检查 GitHub 账号和仓库")
+        _checked_git(CDN_REPO_DIR, "fetch", "origin", "main", "--depth", "1", timeout=40)
+        _checked_git(CDN_REPO_DIR, "reset", "--hard", "origin/main", timeout=20)
 
     # Ensure git identity inside this local clone so commits always succeed
     _run(["git", "config", "user.name", "BrandFlow Studio CDN"], cwd=CDN_REPO_DIR, timeout=10)
@@ -124,14 +149,19 @@ def _ensure_cdn_repo(owner: str, repo: str, progress_cb=None) -> Path:
 
 
 def get_relay_status(project_id: Optional[str] = None) -> Dict[str, Any]:
-    base_url, owner, repo = get_cdn_base_url()
+    # Status is read-only. Keep the local release history accessible when
+    # GitHub CLI is missing or its account lookup times out.
+    try:
+        base_url, owner, repo = get_cdn_base_url()
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        base_url, owner, repo = "", "", ""
     idx = _load_index()
     proj_record = idx.get(project_id) if project_id else None
     return {
-        "online": True,
+        "online": bool(owner and repo),
         "mode": "github_pages_cdn",
-        "repo": f"{owner}/{repo}",
-        "public_base_url": base_url,
+        "repo": f"{owner}/{repo}" if owner else "",
+        "public_base_url": base_url if owner else "",
         "published_projects_count": len(idx),
         "project_record": proj_record,
     }
@@ -237,10 +267,12 @@ def _synthesize_job_from_project(
     slides = [k for k in sorted(file_map) if k.lower().startswith("slide_") and k.endswith((".jpg", ".jpeg", ".png"))]
 
     main_video = mp4s[0] if mp4s else ""
-    cover_img = covers[0] if covers else (slides[0] if slides else "")
+    vertical = next((k for k in covers if "9x16" in k.lower() or "1080x1920" in k.lower()), None)
+    cover_img = vertical or (covers[0] if covers else (slides[0] if slides else ""))
     pin_img = pins[0] if pins else cover_img
+    post_img = next((k for k in sorted(file_map) if "post_4x5" in k.lower()), cover_img)
 
-    return {
+    job = {
         "brand": f"{brand['name']} ({web.replace('https://', '').replace('http://', '').rstrip('/')})",
         "social_handles": {
             "instagram": f"@{handle.lstrip('@')}",
@@ -289,8 +321,34 @@ def _synthesize_job_from_project(
                 "description": c.get("pin_desc", ""),
                 "destination_link": c.get("pin_link") or web,
             },
+            "linkedin": {
+                "format": "image",
+                "image": post_img,
+                "caption": c.get("li_caption", ""),
+                "first_comment": c.get("li_comment", ""),
+            },
+            "tiktok": {
+                "format": "video",
+                "video": main_video,
+                "caption": c.get("ig_caption", ""),
+            },
         },
     }
+    return _select_channels(job, brand)
+
+
+def _select_channels(job: dict, brand: dict) -> dict:
+    # A deliberate empty list means manual delivery only.
+    active = brand.get("active_platforms", ["instagram", "facebook", "threads", "youtube", "pinterest"])
+    keys = {"youtube_shorts" if k == "youtube" else k for k in active}
+    filtered = dict(job)
+    if "platforms" in job:
+        filtered["platforms"] = {k: v for k, v in job["platforms"].items() if k in keys}
+    if "posts" in job:
+        filtered["posts"] = [item for item in job["posts"] if item.get("platform") in active]
+        filtered["active_platforms"] = [item["platform"] for item in filtered["posts"]]
+        filtered["skipped_platforms"] = brand.get("skipped_platforms", [])
+    return filtered
 
 
 def _build_direct_link_prompt(
@@ -311,23 +369,23 @@ def _build_direct_link_prompt(
     yt = plats.get("youtube_shorts") or {}
     pin = plats.get("pinterest") or {}
 
+    posts = upgraded_job.get("posts") or []
+    count = len(plats) or len(posts)
+    if not count:
+        return "本期未选择分发渠道。请仅核对素材，不要发布或排期。"
     lines = [
-        f"【免传压缩包 · 永久公网 HTTPS CDN 直链发布指令】请直接调用已接通的 Metricool API 工具发布 {brand['name']} 第 {issue_no} 期（{title_cn}）全部 5 个平台：",
-        "",
-        "核心执行规则：",
-        "- 所有视频、封面、轮播图与 Pinterest 图钉均已托管至永久公开 HTTPS CDN 直链（已外网实测 HTTP 200 OK，原生 video/mp4 与 image/jpeg 响应头，支持视频 Range 分片拉取，零重定向）。",
-        "- 无需登录浏览器操作网页版 Metricool，无需上传 ZIP，无需转存外部临时图床——直接把下方 HTTPS 直链传入 Metricool 发布/排期工具即可。",
-        "",
-        "完整结构化 JSON 清单（含全部 5 平台英文文案与公网媒体直链，可直接 GET 读取）：",
+        f"请通过 Metricool 为 {brand['name']} 第 {issue_no} 期（{title_cn}）安排发布，仅限清单中的 {count} 个平台。",
+        "请先核对账号和素材链接。缺少素材、文案或排期时间时请先向我确认。",
+        "按清单里的原文发布，保留首评和链接。",
         manifest_url,
+        f"排期时间（北京时间）为 {sched}",
         "",
-        f"排期时间（北京时间）：{sched}",
-        "",
-        "=== 5 平台精确公网直链 ===",
     ]
+    if not plats:
+        lines.extend(f"· {post['platform']}" for post in posts)
 
     if ig:
-        lines.append(f"1. Instagram ({handles.get('instagram') or brand.get('social_handle') or brand['name']})：")
+        lines.append(f"· Instagram ({handles.get('instagram') or brand.get('social_handle') or brand['name']})：")
         if ig.get("video"):
             lines.append(f"   - Reel 主视频：{ig['video']}")
         if ig.get("cover"):
@@ -341,15 +399,15 @@ def _build_direct_link_prompt(
         lines.append("   - 正文严格取 JSON 清单中的 platforms.instagram.caption（不改事实、不加 emoji）。")
 
     if fb:
-        lines.append(f"2. Facebook ({handles.get('facebook') or brand['name']})：")
+        lines.append(f"· Facebook ({handles.get('facebook') or brand['name']})：")
         if fb.get("video"):
             lines.append(f"   - 主视频：{fb['video']}")
         if fb.get("carousel_slides"):
-            lines.append(f"   - 备选多图：同 Instagram 的 {len(fb['carousel_slides'])} 张轮播直链")
+            lines.append(f"   - 备选多图：见清单中的 platforms.facebook.carousel_slides")
         lines.append("   - 正文严格取 JSON 清单中的 platforms.facebook.caption（含 UTM 链接）。")
 
     if th:
-        lines.append(f"3. Threads ({handles.get('threads') or brand.get('social_handle') or brand['name']})：")
+        lines.append(f"· Threads ({handles.get('threads') or brand.get('social_handle') or brand['name']})：")
         th_imgs = th.get("images") or []
         if th_imgs:
             lines.append(f"   - 多图组图（共 {len(th_imgs)} 张，按顺序）：")
@@ -360,7 +418,7 @@ def _build_direct_link_prompt(
         lines.append("   - 正文严格取 JSON 清单中的 platforms.threads.caption。")
 
     if yt:
-        lines.append("4. YouTube Shorts：")
+        lines.append("· YouTube Shorts：")
         if yt.get("video"):
             lines.append(f"   - Shorts 视频：{yt['video']}")
         if yt.get("cover"):
@@ -374,7 +432,7 @@ def _build_direct_link_prompt(
         lines.append("   - 简介严格取 JSON 清单中的 platforms.youtube_shorts.description。")
 
     if pin:
-        lines.append("5. Pinterest（顺延 30 分钟发布）：")
+        lines.append("· Pinterest（顺延 30 分钟发布）：")
         if pin.get("image"):
             lines.append(f"   - 2:3 图钉原图：{pin['image']}")
         if pin.get("board"):
@@ -385,10 +443,11 @@ def _build_direct_link_prompt(
             lines.append(f"   - 跳转 UTM 链接：{pin['destination_link']}")
         lines.append("   - 描述严格取 JSON 清单中的 platforms.pinterest.description。")
 
-    lines.extend([
-        "",
-        "请直接执行排期/发布，并把 5 个平台的排期确认状态与链接回传给我。",
-    ])
+    for key, name in (("linkedin", "LinkedIn"), ("tiktok", "TikTok")):
+        if key in plats:
+            lines.append(f"· {name} 请使用清单中 platforms.{key} 的素材和文案。")
+
+    lines.append("完成后请回传各平台的排期状态和帖子链接。")
     return "\n".join(lines)
 
 
@@ -408,6 +467,12 @@ def _head_check(url: str, timeout: int = 10) -> Dict[str, Any]:
 
 
 def publish_project_to_cdn(project_id: str, progress_cb=None) -> Dict[str, Any]:
+    # Serialize through verification and index update, including concurrent removal.
+    with _GIT_LOCK:
+        return _publish_project(project_id, progress_cb)
+
+
+def _publish_project(project_id: str, progress_cb=None) -> Dict[str, Any]:
     project = load_project(project_id)
     if not project:
         raise ValueError("内容计划不存在")
@@ -419,50 +484,53 @@ def publish_project_to_cdn(project_id: str, progress_cb=None) -> Dict[str, Any]:
         raise ValueError("本期尚未找到可发布的成品视频或图片，请先渲染或打包。")
 
     base_url, owner, repo = get_cdn_base_url()
-    rel_subdir = f"{brand['id']}/ep{issue_no:02d}"
+    index = _load_index()
+    previous = index.get(project_id, {})
+    if previous.get("repo") and previous["repo"] != f"{owner}/{repo}":
+        raise ValueError("分享服务与原链接不一致，请检查 GitHub 账号和仓库")
+    repo_dir = _ensure_cdn_repo(owner, repo, progress_cb=progress_cb)
+    subdir = f"{brand['id']}/ep{issue_no:02d}"
+    rel_subdir = previous.get("rel_subdir") or subdir
+    used = {rec.get("rel_subdir") for pid, rec in index.items() if pid != project_id}
+    if rel_subdir in used or (not previous and (repo_dir / rel_subdir).exists()):
+        rel_subdir = f"{subdir}_{_safe_ascii_name(project_id)}"
+        if rel_subdir in used or (repo_dir / rel_subdir).exists():
+            raise ValueError("分享目录已被其他计划使用，请检查期号")
+    target_dir = (repo_dir / rel_subdir).resolve()
+    if target_dir.parent != (repo_dir / brand["id"]).resolve() or not target_dir.is_relative_to(repo_dir.resolve()):
+        raise ValueError("分享目录与品牌不一致")
     base_media_prefix = f"{base_url}/{rel_subdir}"
 
-    with _GIT_LOCK:
-        repo_dir = _ensure_cdn_repo(owner, repo, progress_cb=progress_cb)
-        target_dir = repo_dir / brand["id"] / f"ep{issue_no:02d}"
-        if target_dir.exists():
-            shutil.rmtree(target_dir)
-        target_dir.mkdir(parents=True, exist_ok=True)
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
 
-        if progress_cb:
-            progress_cb(32, f"正在复制 {len(file_map)} 个高清成品并写入直链 JSON 清单...")
+    if progress_cb:
+        progress_cb(32, f"正在复制 {len(file_map)} 个高清成品并写入直链 JSON 清单...")
 
-        for safe_name, abs_p in sorted(file_map.items()):
-            src = Path(abs_p)
-            sz_mb = src.stat().st_size / (1024 * 1024)
-            if sz_mb > 95:
-                raise ValueError(f"文件 {safe_name} 超过 95MB（{sz_mb:.1f} MB），超出 GitHub Pages 单文件上限。")
-            shutil.copy2(src, target_dir / safe_name)
+    for safe_name, abs_p in sorted(file_map.items()):
+        src = Path(abs_p)
+        sz_mb = src.stat().st_size / (1024 * 1024)
+        if sz_mb > 95:
+            raise ValueError(f"文件 {safe_name} 超过 95MB（{sz_mb:.1f} MB），超出 GitHub Pages 单文件上限。")
+        shutil.copy2(src, target_dir / safe_name)
 
-        if job_json_path and job_json_path.exists():
-            raw_job = json.loads(job_json_path.read_text(encoding="utf-8"))
-        else:
-            raw_job = _synthesize_job_from_project(project, brand, file_map)
+    if job_json_path and job_json_path.exists():
+        raw_job = _select_channels(json.loads(job_json_path.read_text(encoding="utf-8")), brand)
+    else:
+        raw_job = _synthesize_job_from_project(project, brand, file_map)
 
-        upgraded_job = _rewrite_job_with_urls(raw_job, base_media_prefix, file_map)
-        manifest_filename = f"publish_job_ep{issue_no:02d}_urls.json"
-        (target_dir / manifest_filename).write_text(
-            json.dumps(upgraded_job, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+    upgraded_job = _rewrite_job_with_urls(raw_job, base_media_prefix, file_map)
+    manifest_filename = f"publish_job_ep{issue_no:02d}_urls.json"
+    (target_dir / manifest_filename).write_text(
+        json.dumps(upgraded_job, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
-        # Write a clean index page for the episode directory (handy for human inspection too)
-        if progress_cb:
-            progress_cb(52, f"正在推送至永久 HTTPS CDN 仓库 {owner}/{repo}...")
+    # Write a clean index page for the episode directory (handy for human inspection too)
+    if progress_cb:
+        progress_cb(52, f"正在推送至永久 HTTPS CDN 仓库 {owner}/{repo}...")
 
-        _run(["git", "add", "."], cwd=repo_dir, timeout=30)
-        st = _run(["git", "status", "--porcelain"], cwd=repo_dir, timeout=15)
-        if st.stdout.strip():
-            cm = _run(["git", "commit", "-m", f"Publish {brand['id']} ep{issue_no:02d} media assets"], cwd=repo_dir, timeout=30)
-            if cm.returncode != 0:
-                raise RuntimeError(f"Git 提交失败：{cm.stderr.strip() or cm.stdout.strip()}")
-            ps = _run(["git", "push", "origin", "main"], cwd=repo_dir, timeout=180)
-            if ps.returncode != 0:
-                raise RuntimeError(f"推送公网 CDN 失败：{ps.stderr.strip() or ps.stdout.strip()}")
+    _sync_release(repo_dir, rel_subdir, f"Publish {brand['id']} ep{issue_no:02d} media assets")
 
     manifest_url = f"{base_media_prefix}/{manifest_filename}"
     files_list: List[Dict[str, Any]] = []
@@ -523,30 +591,25 @@ def publish_project_to_cdn(project_id: str, progress_cb=None) -> Dict[str, Any]:
 
 
 def remove_project_from_cdn(project_id: str) -> Dict[str, Any]:
-    project = load_project(project_id)
-    idx = _load_index()
-    rec = idx.get(project_id)
-    _, owner, repo = get_cdn_base_url()
-
-    rel_subdir = ""
-    if rec and rec.get("rel_subdir"):
-        rel_subdir = rec["rel_subdir"]
-    elif project:
-        rel_subdir = f"{project.get('brand_id', 'ironhue')}/ep{int(project.get('issue_no', 1)):02d}"
-
-    if rel_subdir:
-        with _GIT_LOCK:
-            repo_dir = _ensure_cdn_repo(owner, repo)
-            target_dir = repo_dir / rel_subdir
-            if target_dir.exists():
-                shutil.rmtree(target_dir)
-                _run(["git", "add", "-A"], cwd=repo_dir, timeout=20)
-                st = _run(["git", "status", "--porcelain"], cwd=repo_dir, timeout=15)
-                if st.stdout.strip():
-                    _run(["git", "commit", "-m", f"Remove {rel_subdir} media assets"], cwd=repo_dir, timeout=20)
-                    _run(["git", "push", "origin", "main"], cwd=repo_dir, timeout=90)
-
-    if project_id in idx:
+    with _GIT_LOCK:
+        idx = _load_index()
+        rec = idx.get(project_id) or {}
+        rel_subdir = rec.get("rel_subdir")
+        if not rel_subdir:
+            raise ValueError("找不到原分享记录，无法确认链接是否已撤下")
+        if any(other.get("rel_subdir") == rel_subdir for pid, other in idx.items() if pid != project_id):
+            raise ValueError("该链接还被其他计划使用，请先检查期号")
+        _, owner, repo = get_cdn_base_url()
+        if rec.get("repo") and rec["repo"] != f"{owner}/{repo}":
+            raise ValueError("分享服务与原链接不一致，请检查 GitHub 账号和仓库")
+        repo_dir = _ensure_cdn_repo(owner, repo)
+        target_dir = (repo_dir / rel_subdir).resolve()
+        if (not target_dir.is_relative_to(repo_dir.resolve()) or not rec.get("brand_id")
+                or target_dir.parent != (repo_dir / rec["brand_id"]).resolve()):
+            raise ValueError("分享目录与品牌不一致")
+        if target_dir.exists():
+            shutil.rmtree(target_dir)
+            _sync_release(repo_dir, rel_subdir, f"Remove {rel_subdir} media assets")
         del idx[project_id]
         _save_index(idx)
     return {"ok": True, "removed": rel_subdir, "status": get_relay_status(project_id)}

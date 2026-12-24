@@ -1,5 +1,8 @@
 import base64
+import html
+import io
 import json
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -7,7 +10,7 @@ from typing import Any, Dict, List
 from PIL import Image, ImageDraw, ImageFont
 
 from app.jianying_builder import build_jianying_draft
-from app.settings import CACHE_DIR, load_brand
+from app.settings import load_brand
 
 
 def _hex_to_rgb(hx: str):
@@ -15,6 +18,11 @@ def _hex_to_rgb(hx: str):
     if len(h) != 6:
         return (200, 16, 46)
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def _file_label(text: str) -> str:
+    # Keep the original copy in the deliverables, only clean filesystem names.
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", text).strip().rstrip(".") or "untitled"
 
 
 def export_release_package(
@@ -31,8 +39,9 @@ def export_release_package(
     domain_short = web.replace("https://", "").replace("http://", "").rstrip("/")
     accent_hex = brand.get("theme", {}).get("accent_color", "#C8102E")
     dark_hex = brand.get("theme", {}).get("primary_dark", "#17191D")
-    active_plats = brand.get("active_platforms") or ["instagram", "facebook", "threads", "youtube", "pinterest"]
-    skipped_plats = brand.get("skipped_platforms") or ["linkedin"]
+    active_plats = brand.get("active_platforms", ["instagram", "facebook", "threads", "youtube", "pinterest"])
+    skipped_plats = brand.get("skipped_platforms", ["linkedin"])
+    file_brand = _file_label(bname)
     compliance = (brand.get("compliance_text") or "").strip()
     utm_camp = brand.get("utm_campaign") or f"{brand_id}_social"
 
@@ -40,7 +49,7 @@ def export_release_package(
     issue_no = int(project.get("issue_no", 1))
     title_cn = project.get("title_cn") or "社媒专题"
     slug = project.get("slug") or f"post{issue_no:02d}"
-    folder_name = f"第{issue_no}期_{title_cn}"
+    folder_name = f"第{issue_no}期_{_file_label(title_cn)}"
     post_dir = out_root / folder_name
 
     d_social = post_dir / "01_直接发社媒"
@@ -59,7 +68,7 @@ def export_release_package(
         "yt": d_social / "04_油管_YouTube",
         "pin": d_social / "05_Pinterest",
         "wa": d_social / "06_WhatsApp动态（手机手动发）",
-        "li": d_social / "暂未开通（以后开了再用）" / "领英_LinkedIn",
+        "li": d_social / "07_领英_LinkedIn" if "linkedin" in active_plats else d_social / "暂未开通（以后开了再用）" / "领英_LinkedIn",
     }
 
     for p in [d_social, d_grok, d_robot, d_catalog, d_raw, d_preview, d_ref, d_jy_media]:
@@ -74,7 +83,8 @@ def export_release_package(
 
     f_reel_src = Path(video_report["main_9x16"]["file"])
     f_wa_src = Path(video_report["whatsapp_12s"]["file"])
-    f_yt_src = Path(video_report["youtube_16x9"]["file"])
+    horizontal = video_report.get("youtube_16x9") or {}
+    f_yt_src = Path(horizontal["file"]) if horizontal.get("file") else None
     f_cover_src = Path(visuals_map["cover_9x16"])
     f_pin_src = Path(visuals_map["pin_2x3"])
     f_45_src = Path(visuals_map["post_4x5"])
@@ -107,7 +117,10 @@ def export_release_package(
     shutil.copy2(f_reel, plat_dirs["yt"] / "今天发_视频.mp4")
     shutil.copy2(f_cover, plat_dirs["yt"] / "今天发_封面.jpg")
     shutil.copy2(f_169_src, plat_dirs["yt"] / "拓展衍生素材" / "横版封面.jpg")
-    shutil.copy2(f_yt_src, plat_dirs["yt"] / "拓展衍生素材" / f"横版视频_{int(round(video_report['youtube_16x9']['duration']))}秒实录.mp4")
+    # Narrated videos include a vertical Short and a WhatsApp cut only.
+    if f_yt_src and f_yt_src.is_file():
+        duration = int(round(horizontal.get("duration") or 0))
+        shutil.copy2(f_yt_src, plat_dirs["yt"] / "拓展衍生素材" / f"横版视频_{duration}秒实录.mp4")
 
     shutil.copy2(f_pin, plat_dirs["pin"] / "今天发_2比3竖图.jpg")
     shutil.copy2(f_reel, plat_dirs["pin"] / "拓展衍生素材" / "竖屏视频.mp4")
@@ -129,8 +142,8 @@ def export_release_package(
     saved_i2i: List[Path] = []
     for idx, item in enumerate(project.get("i2i_images", []), start=1):
         sp = Path(item.get("abs_path", ""))
-        if sp.exists():
-            lbl = (item.get("label") or f"品牌焕新图{idx}").replace("/", "_").replace("\\", "_")
+        if sp.is_file():
+            lbl = _file_label(item.get("label") or f"品牌焕新图{idx}")
             dst = d_raw / f"{idx:02d}_{lbl}.jpg"
             shutil.copy2(sp, dst)
             saved_i2i.append(dst)
@@ -151,7 +164,7 @@ def export_release_package(
     dst_wav = d_jy_media / src_wav.name
     shutil.copy2(src_wav, dst_wav)
 
-    draft_name = f"{bname}_Post{issue_no:02d}_{slug}"
+    draft_name = f"{file_brand}_Post{issue_no:02d}_{_file_label(slug)}"
     draft_info = build_jianying_draft(
         draft_name=draft_name,
         segments_9x16=persisted_segs,
@@ -162,6 +175,7 @@ def export_release_package(
     copy = project.get("copy", {})
     pin_link = copy.get("pin_link") or f"{web}?utm_source=pinterest&utm_medium=organic_social&utm_campaign={utm_camp}&utm_content={slug}"
     ig_c = copy.get("ig_caption") or ""
+    ig_comment = copy.get("ig_first_comment") or ""
     fb_c = copy.get("fb_caption") or ""
     th_c = copy.get("th_caption") or ""
     yt_t = copy.get("yt_title") or f"{project.get('sku_name', bname)} | {bname}"
@@ -174,6 +188,7 @@ def export_release_package(
     li_m = copy.get("li_comment") or f"{web}?utm_source=linkedin&utm_medium=organic_social&utm_campaign={utm_camp}&utm_content={slug}"
 
     (plat_dirs["ig"] / "今天发_文案.txt").write_text(ig_c, encoding="utf-8")
+    (plat_dirs["ig"] / "首条评论.txt").write_text(ig_comment, encoding="utf-8")
     (plat_dirs["fb"] / "今天发_文案.txt").write_text(fb_c, encoding="utf-8")
     (plat_dirs["th"] / "今天发_文案.txt").write_text(th_c, encoding="utf-8")
     (plat_dirs["yt"] / "今天发_文案（含标题简介和置顶评论）.txt").write_text(
@@ -189,7 +204,7 @@ def export_release_package(
 
     # Dynamically assemble active platform job entries based on Brand Kit settings
     all_posts_map = {
-        "instagram": {"platform": "instagram", "post_type": "reel", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "cover_file": "FINAL_03_cover_1080x1920.jpg", "caption": ig_c},
+        "instagram": {"platform": "instagram", "post_type": "reel", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "cover_file": "FINAL_03_cover_1080x1920.jpg", "caption": ig_c, "first_comment": ig_comment},
         "facebook": {"platform": "facebook", "post_type": "reel", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "caption": fb_c},
         "threads": {"platform": "threads", "post_type": "video", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "caption": th_c},
         "youtube": {"platform": "youtube", "post_type": "short", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "thumbnail_file": "FINAL_03_cover_1080x1920.jpg", "title": yt_t, "description": yt_d, "manual_pinned_comment": yt_p},
@@ -237,13 +252,16 @@ def export_release_package(
         f"3. 直接发布（或先存草稿），发完把全部帖子链接一次性回传给我登记归档。\n"
     )
 
+    if not active_plats:
+        grok_prompt = "本期未选择分发渠道。请仅核对素材，不要发布或排期。"
+
     (d_grok / "机器人专用工单_勿改.json").write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
     (d_grok / "发给GrokBot的话术指令.txt").write_text(grok_prompt, encoding="utf-8")
 
     if progress_cb:
         progress_cb(68, f"正在打包 {len(active_plats)} 平台分发包并校验 CRC...")
 
-    zip_path = d_grok / f"第{issue_no}期_{bname}多平台分发包（{len(active_plats)}平台一次发）.zip"
+    zip_path = d_grok / f"第{issue_no}期_{file_brand}多平台分发包（{len(active_plats)}平台一次发）.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         zf.write(f_reel, arcname="FINAL_02_reel_9x16_1080x1920.mp4")
         zf.write(f_cover, arcname="FINAL_03_cover_1080x1920.jpg")
@@ -312,11 +330,9 @@ def export_release_package(
     def _b64(p: Path, mx: int = 920) -> str:
         im = Image.open(p).convert("RGB")
         im.thumbnail((mx, mx))
-        t = CACHE_DIR / f"_exp_{p.stem}.jpg"
-        im.save(t, "JPEG", quality=85)
-        raw = t.read_bytes()
-        t.unlink(missing_ok=True)
-        return "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+        buffer = io.BytesIO()
+        im.save(buffer, "JPEG", quality=85)
+        return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
     cards_html = "".join(
         f'<div class="card"><div class="imgbox"><img src="{_b64(p, 860)}" alt="{l}"></div><div class="cap">{l}</div></div>'
@@ -327,7 +343,7 @@ def export_release_package(
     dash_path = d_preview / f"点我打开_第{issue_no}期总览看板.html"
     dash_path.write_text(
         f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<title>{bname} 第{issue_no}期（{title_cn}）总览看板</title>
+<title>{html.escape(bname)} 第{issue_no}期（{html.escape(title_cn)}）总览看板</title>
 <style>*{{box-sizing:border-box;margin:0;padding:0}}body{{font-family:'Microsoft YaHei',sans-serif;background:#f4f5f7;color:#17191d;line-height:1.6}}
 header{{background:{dark_hex};color:#fff;padding:24px 36px;border-bottom:6px solid {accent_hex}}}
 .wrap{{max-width:1400px;margin:24px auto;padding:0 24px 60px}}
@@ -341,11 +357,11 @@ h2{{font-size:19px;margin:26px 0 12px;padding-left:12px;border-left:5px solid {a
 .cap{{padding:10px 12px;font-size:13px;font-weight:700}}
 pre{{white-space:pre-wrap;background:#fff;border:1px solid #d9dde3;padding:14px;border-radius:8px;font-size:12.5px}}
 </style></head><body>
-<header><h1>{bname} · 第 {issue_no} 期（{title_cn}）成品总览看板</h1><p>BrandFlow Studio 自动构建验收（{len(active_plats)} 平台分发包 · 零黑帧 · 剪映 0 断链）</p></header>
+<header><h1>{html.escape(bname)} · 第 {issue_no} 期（{html.escape(title_cn)}）成品总览看板</h1><p>BrandFlow Studio · 计划分发 {len(active_plats)} 个平台</p></header>
 <div class="wrap">
 <h2>一、主视频 12 帧实拍抽检</h2>{sheet_html}
 <h2>二、全部图片成品</h2><div class="grid">{cards_html}</div>
-<h2>三、多平台分发指令</h2><pre>{grok_prompt}</pre>
+<h2>三、多平台分发指令</h2><pre>{html.escape(grok_prompt)}</pre>
 </div></body></html>""",
         encoding="utf-8",
     )

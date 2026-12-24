@@ -3,166 +3,111 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BrandFlow Studio Pro · 多品牌社媒智能制片指挥舱</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C8102E'/%3E%3Ctext x='16' y='23' text-anchor='middle' fill='%23fff' font-family='Arial Black,sans-serif' font-size='20' font-weight='900'%3EB%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <title>BrandFlow · 外贸社媒助手</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111318'/%3E%3Ctext x='16' y='23' text-anchor='middle' fill='%23fff' font-family='Arial Black,sans-serif' font-size='20' font-weight='900'%3EB%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css?v=studio6" />
 </head>
 <body>
-  <div class="brand-ribbon" id="topRibbon">
-    <div style="background:#C8102E"></div>
-    <div style="background:#0052B4"></div>
-    <div style="background:#F0B400"></div>
-    <div style="background:#168A45"></div>
-  </div>
-
-  <!-- TOP GLOBAL HEADER -->
-  <header class="topbar">
-    <div class="top-left">
-      <div class="app-logo">
-        <span class="mark">B</span>
-        <span>BrandFlow Studio</span>
-        <span class="app-ver">PRO 3.0</span>
-      </div>
-      <div class="brand-switcher">
-        <span class="brand-dot" id="brandDot"></span>
-        <select id="brandSelect" onchange="switchBrand(this.value)"></select>
-        <button class="btn btn-soft btn-xs" onclick="openNewBrandModal()">+ 新品牌</button>
+  <header class="topbar glass">
+    <div class="identity">
+      <button class="wordmark-link" title="BrandFlow · 返回总览" onclick="switchView('overview')"><svg class="wordmark" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M4 15V4a2 2 0 0 1 2-2h14c7 0 9 7 4 11l-3 2H4Zm0 3h11L4 29zm13 12H6l14-12h4c7 0 7 12-1 12z"/></svg>BrandFlow</button>
+      <button class="brand-picker" id="brandSelect" type="button" popovertarget="brandMenu"
+              aria-haspopup="menu" aria-controls="brandMenu" aria-label="切换品牌" disabled>
+        <i id="brandDot" aria-hidden="true"></i>
+        <span id="activeBrandName"></span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <div class="brand-menu glass" id="brandMenu" popover="auto" role="menu" aria-label="切换品牌">
+        <div id="brandOptions" role="group" aria-label="品牌列表"></div>
+        <div class="brand-menu-footer">
+          <button type="button" role="menuitem" tabindex="-1" class="new-brand" onclick="openNewBrandModal()">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>新建品牌
+          </button>
+        </div>
       </div>
     </div>
-    <div class="top-right">
-      <div class="gpu-telemetry-pill" title="本机 RTX 5060 Ti 4x Real-ESRGAN 超分与广播级渲染引擎在线">
-        <span class="gpu-pulse-dot"></span>
-        <span>RTX 5060 Ti · 4× SR</span>
-      </div>
-      <div class="save-indicator" id="saveIndicator" title="按 Ctrl+S 随时保存">
-        <span class="save-dot"></span>
-        <span id="saveStatusText">已同步</span>
-      </div>
-      <div class="live-job-pill" id="liveJobPill" onclick="openTaskDrawer()">
-        <span class="live-spinner"></span>
-        <span id="liveJobText">后台渲染中...</span>
-      </div>
-      <span class="top-chip" id="topVaultChip">素材库加载中...</span>
-      <button class="icon-btn" onclick="openTaskDrawer()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
-        任务中心 <span class="badge-dot" id="runningBadge">0</span>
+    <nav class="module-nav" aria-label="工作区">
+      <button aria-current="page" class="nav-item active" data-view="overview" title="排期与总览" aria-label="排期与总览" onclick="switchView('overview')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>总览</button>
+      <button class="nav-item" data-view="studio" title="内容创作工坊" aria-label="内容创作工坊" onclick="switchView('studio')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>工坊</button>
+      <button class="nav-item" data-view="crawler" title="素材采集中心" aria-label="素材采集中心" onclick="switchView('crawler')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>采集</button>
+      <button class="nav-item" data-view="assets" title="素材与镜头库" aria-label="素材与镜头库" onclick="switchView('assets')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>素材库</button>
+      <button class="nav-item" data-view="brandkit" title="品牌中心" aria-label="品牌中心" onclick="switchView('brandkit')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>品牌</button>
+      <button class="nav-item" data-view="publish" title="分发与自动化" aria-label="分发与自动化" onclick="switchView('publish')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>分发</button>
+    </nav>
+    <div class="tools">
+      <button class="tool search-trigger" onclick="openSearch()" aria-label="搜索计划、模块与素材" title="搜索 (Ctrl / ⌘ K)">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>Ctrl K</kbd>
       </button>
-      <button class="icon-btn" onclick="openSettingsModal()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        设置
+      <details class="sync-menu">
+        <summary id="saveIndicator" title="当前计划与保存状态"><i class="dot"></i><span id="saveStatusText">加载中</span></summary>
+        <div class="status-pop glass">
+          <strong id="railCampTitle">未选择计划</strong>
+          <div id="railProgDots"><span>文案</span><span>配图</span><span>视频</span><span>审核</span></div>
+          <div id="topVaultChip">素材库加载中...</div>
+          <button class="btn btn-primary btn-sm" onclick="switchView('studio')">进入工坊</button>
+        </div>
+      </details>
+      <button class="tool task-btn" title="任务中心" aria-label="任务中心" onclick="openTaskDrawer()">
+        <svg viewBox="0 0 24 24"><path d="M9 5h11M9 12h11M9 19h11M2 5l1.5 1.5 3-3M2 12l1.5 1.5 3-3M3 19h2"/></svg><span id="runningBadge">0</span>
       </button>
+      <button class="tool" title="设置" aria-label="设置" onclick="openSettingsModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button class="btn btn-primary create-plan" title="新建计划" onclick="openNewCampaignModal()"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>新建</button>
     </div>
+    <button id="liveJobPill" onclick="openTaskDrawer()"><i class="dot"></i><span id="liveJobText">任务进行中…</span></button>
   </header>
 
-  <div class="shell">
-    <!-- LEFT NAVIGATION RAIL -->
-    <aside class="nav-rail">
-      <div class="nav-group">
-        <div class="nav-group-label">运营中枢</div>
-        <button class="nav-item active" data-view="overview" onclick="switchView('overview')">
-          <span class="nav-item-left">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>排期与总览</span>
-          </span>
-          <span class="nav-pill" id="navCampCount">0</span>
-        </button>
-        <button class="nav-item" data-view="studio" onclick="switchView('studio')">
-          <span class="nav-item-left">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-            <span>内容创作工坊</span>
-          </span>
-          <span class="nav-pill">创作</span>
-        </button>
-        <button class="nav-item" data-view="crawler" onclick="switchView('crawler')">
-          <span class="nav-item-left">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            <span>素材采集中心</span>
-          </span>
-          <span class="nav-pill">自动采</span>
-        </button>
-        <button class="nav-item" data-view="assets" onclick="switchView('assets')">
-          <span class="nav-item-left">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <span>素材与镜头库</span>
-          </span>
-          <span class="nav-pill" id="navClipCount">0</span>
-        </button>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-group-label">品牌与渠道</div>
-        <button class="nav-item" data-view="brandkit" onclick="switchView('brandkit')">
-          <span class="nav-item-left">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-            <span>品牌中心</span>
-          </span>
-          <span class="nav-pill">VI</span>
-        </button>
-        <button class="nav-item" data-view="publish" onclick="switchView('publish')">
-          <span class="nav-item-left">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            <span>分发与自动化</span>
-          </span>
-          <span class="nav-pill">打包</span>
-        </button>
-      </div>
-
-      <div class="nav-active-campaign">
-        <div class="lbl">当前制片计划 · ACTIVE SLATE</div>
-        <div class="val" id="railCampTitle">未选择</div>
-        <div class="rail-prog-dots" id="railProgDots">
-          <span title="文案"></span><span title="画布"></span><span title="音视"></span><span title="成包"></span>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button class="btn btn-primary btn-sm" style="flex:1;justify-content:center" onclick="switchView('studio')">进入工坊</button>
-          <button class="btn btn-sm" style="background:rgba(255,255,255,0.12);color:#fff" onclick="openNewCampaignModal()">+ 新建</button>
-        </div>
-      </div>
-    </aside>
-
-    <!-- MAIN WORKSPACE STAGE -->
-    <main class="stage">
+  <dialog id="globalSearch" class="glass" aria-label="全局搜索">
+    <div class="search-row">
+      <input type="search" id="searchQuery" placeholder="搜索计划、产品线、页面或素材文件名" aria-label="全局搜索" oninput="renderSearch()" />
+      <button class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Esc</button>
+    </div>
+    <div id="searchResults"></div>
+  </dialog>
+  <main class="stage">
       <!-- ==================== VIEW 1: OVERVIEW (KANBAN / CALENDAR / TABLE) ==================== -->
       <section class="view active" id="view-overview">
-        <div class="page-header">
-          <div>
-            <h1 id="ovBrandTitle">内容排期与运营总览</h1>
-            <p id="ovBrandSub">统一管理多平台社媒排期、视觉/视频生产进度与渠道分发归档</p>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <div class="seg-switch">
-              <button class="seg-btn active" data-ov="kanban" onclick="switchOverviewMode('kanban')">流转看板</button>
-              <button class="seg-btn" data-ov="calendar" onclick="switchOverviewMode('calendar')">运营月历</button>
-              <button class="seg-btn" data-ov="table" onclick="switchOverviewMode('table')">列表视图</button>
+        <div class="bento">
+          <article class="focus-card" id="focusCard"></article>
+          <section class="schedule glass">
+            <div class="week-bar">
+              <h2 id="weekRange">发布排期</h2>
+              <div>
+                <button class="tool" aria-label="上一周" onclick="shiftWeek(-1)">‹</button>
+                <button class="tool" aria-label="下一周" onclick="shiftWeek(1)">›</button>
+              </div>
             </div>
-            <button class="btn btn-ghost" onclick="switchView('crawler')">自动采集素材</button>
-            <button class="btn btn-ghost" onclick="switchView('assets')">上传素材</button>
-            <button class="btn btn-primary" onclick="openNewCampaignModal()">+ 新建计划</button>
+            <div class="week-rail" id="weekRail"></div>
+          </section>
+          <button class="library-tile glass" onclick="switchView('assets');switchAssetTab('clips')">
+            <strong><span id="kpiClips">0</span> 收藏镜头</strong>
+            <span class="muted">可在其他计划中重复使用</span>
+            <span id="clipFilm"></span>
+          </button>
+          <button class="library-tile stack-tile glass" onclick="switchView('assets');switchAssetTab('raw')">
+            <span><strong><span id="kpiAssets">0</span> 品牌素材</strong>
+              <span class="muted" id="kpiAssetsSub"></span>
+            </span>
+            <span id="assetStack"></span>
+          </button>
+        </div>
+        <div class="overview-tools">
+          <div id="stageFilters"></div>
+          <div class="view-options">
+            <select id="gallerySort" aria-label="排序" onchange="renderProjectViews()">
+              <option value="issue">期号排序</option>
+              <option value="date">按排期日期</option>
+              <option value="updated">最近更新</option>
+            </select>
+            <div class="seg-switch">
+              <button class="seg-btn active" data-ov="gallery" onclick="switchOverviewMode('gallery')">画廊</button>
+              <button class="seg-btn" data-ov="kanban" onclick="switchOverviewMode('kanban')">看板</button>
+              <button class="seg-btn" data-ov="calendar" onclick="switchOverviewMode('calendar')">日历</button>
+              <button class="seg-btn" data-ov="table" onclick="switchOverviewMode('table')">列表</button>
+            </div>
           </div>
         </div>
-
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div style="flex:1"><div class="k-lbl">全部内容计划</div><div class="k-val" id="kpiTotal">0</div><div class="k-sub">当前品牌排期池</div><div class="kpi-micro-bar"><div id="kpiBarTotal" style="width:100%"></div></div></div>
-            <div class="kpi-icon accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
-          </div>
-          <div class="kpi-card">
-            <div style="flex:1"><div class="k-lbl">待审 / 已批准待发</div><div class="k-val" id="kpiReview">0</div><div class="k-sub" id="kpiReviewSub">广播级成片就绪</div><div class="kpi-micro-bar green"><div id="kpiBarReview" style="width:40%"></div></div></div>
-            <div class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polyline points="20 6 9 17 4 12"/></svg></div>
-          </div>
-          <div class="kpi-card">
-            <div style="flex:1"><div class="k-lbl">零商标干净镜头</div><div class="k-val" id="kpiClips">0</div><div class="k-sub">可跨期一键复用</div><div class="kpi-micro-bar blue"><div id="kpiBarClips" style="width:72%"></div></div></div>
-            <div class="kpi-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
-          </div>
-          <div class="kpi-card">
-            <div style="flex:1"><div class="k-lbl">品牌资产库</div><div class="k-val" id="kpiAssets">0</div><div class="k-sub" id="kpiAssetsSub">图 0 · 视频 0</div><div class="kpi-micro-bar dark"><div id="kpiBarAssets" style="width:88%"></div></div></div>
-            <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
-          </div>
-        </div>
-
-        <div class="mission-channel-strip" id="missionChannelStrip"></div>
-
-        <div id="ovModeKanban">
+        <div id="ovModeGallery" class="gallery-wall"></div>
+        <div id="ovModeKanban" style="display:none">
           <div class="kanban-board" id="kanbanBoard"></div>
         </div>
 
@@ -171,10 +116,10 @@
             <div class="cal-head">
               <div style="display:flex;align-items:center;gap:10px">
                 <button class="btn btn-ghost btn-sm" onclick="shiftCalMonth(-1)">上个月</button>
-                <strong id="calMonthLabel" style="font-size:15px">2027 年 1 月</strong>
+                <strong id="calMonthLabel" style="font-size:15px"></strong>
                 <button class="btn btn-ghost btn-sm" onclick="shiftCalMonth(1)">下个月</button>
               </div>
-              <span class="muted">点击日历卡片可直接进入该期内容工坊</span>
+              <span class="muted">点击计划即可编辑内容</span>
             </div>
             <div class="cal-grid" id="calendarGrid"></div>
           </div>
@@ -183,8 +128,7 @@
         <div id="ovModeTable" style="display:none">
           <div class="card">
             <div class="card-head">
-              <h2>全部内容计划列表</h2>
-              <span class="muted">流转规范：草稿 → 制作中 → 待审核 → 已批准 → 已发布</span>
+              <h2>内容计划</h2>
             </div>
             <table class="table">
               <thead>
@@ -192,7 +136,7 @@
                   <th>内容计划</th>
                   <th>产品线</th>
                   <th>排期日期</th>
-                  <th>交付资产</th>
+                  <th>制作进度</th>
                   <th>当前状态</th>
                   <th style="width:240px">操作</th>
                 </tr>
@@ -201,10 +145,28 @@
             </table>
           </div>
         </div>
+        <section class="brand-summary glass">
+          <div>
+            <h2 id="ovBrandTitle"></h2>
+            <p class="muted" id="ovBrandSub"></p>
+            <div id="missionChannelStrip"></div>
+          </div>
+          <div class="overview-actions">
+            <span id="projectTotals"></span>
+            <div>
+              <button class="btn btn-ghost" onclick="switchView('crawler')">采集素材</button>
+              <button class="btn btn-ghost" onclick="switchView('assets')">上传素材</button>
+              <button class="btn btn-primary" onclick="openNewCampaignModal()">+ 新建计划</button>
+            </div>
+          </div>
+        </section>
       </section>
 
       <!-- ==================== VIEW 2: CONTENT STUDIO ==================== -->
       <section class="view" id="view-studio">
+        <div class="studio-empty glass empty-state">请先选择或创建一个内容计划
+          <button class="btn btn-primary" onclick="openNewCampaignModal()">+ 新建计划</button>
+        </div>
         <div class="studio-bar">
           <div class="studio-bar-left">
             <div class="studio-title-wrap">
@@ -216,20 +178,20 @@
                 <span class="step-num" id="stepNum-copy">1</span><span>文案与预览</span>
               </button>
               <button class="step-pill" data-sub="canvas" onclick="switchStudioTab('canvas')">
-                <span class="step-num" id="stepNum-canvas">2</span><span>视觉画布</span>
+                <span class="step-num" id="stepNum-canvas">2</span><span>封面与配图</span>
               </button>
               <button class="step-pill" data-sub="video" onclick="switchStudioTab('video')">
-                <span class="step-num" id="stepNum-video">3</span><span>视频配音</span>
+                <span class="step-num" id="stepNum-video">3</span><span>视频与配音</span>
               </button>
               <button class="step-pill" data-sub="qc" onclick="switchStudioTab('qc')">
-                <span class="step-num" id="stepNum-qc">4</span><span>验收交付</span>
+                <span class="step-num" id="stepNum-qc">4</span><span>预览与审核</span>
               </button>
             </div>
           </div>
           <div style="display:flex;gap:7px;align-items:center">
             <select id="stStatusSelect" style="width:104px;padding:5px 8px;font-size:12px" onchange="updateStatusFromStudio()"></select>
             <button class="btn btn-ghost btn-sm" onclick="saveCurrentProject()">保存</button>
-            <button class="btn btn-primary btn-sm" onclick="triggerAutoPipeline()">一键自动出片</button>
+            <button class="btn btn-primary btn-sm" onclick="triggerAutoPipeline()">自动制作</button>
           </div>
         </div>
 
@@ -243,20 +205,20 @@
                 <div class="brief-summary">
                   <div class="brief-chips" id="briefSummaryChips"></div>
                   <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
-                    <button class="btn btn-ghost btn-xs" id="btnToggleBrief" onclick="toggleBriefDrawer()">改简报</button>
-                    <button class="btn btn-primary btn-xs" id="btnGenCopy" onclick="generateCopyWithAI()">AI 生成全平台初稿</button>
+                    <button class="btn btn-ghost btn-xs" id="btnToggleBrief" onclick="toggleBriefDrawer()">编辑要点</button>
+                    <button class="btn btn-ghost btn-xs" id="btnGenCopy" onclick="generateCopyWithAI()">AI 生成各平台文案</button>
                   </div>
                 </div>
                 <div class="brief-drawer" id="briefDrawer">
                   <div class="grid-4">
                     <div class="field"><label>期号</label><input type="number" id="p_issue_no" min="1" oninput="onMetaFieldChange()" /></div>
-                    <div class="field"><label>内容主题名称</label><input type="text" id="p_title_cn" oninput="onMetaFieldChange()" /></div>
-                    <div class="field"><label>产品线分类</label><select id="p_sku_code" onchange="onMetaFieldChange()"></select></div>
+                    <div class="field"><label>内容主题</label><input type="text" id="p_title_cn" oninput="onMetaFieldChange()" /></div>
+                    <div class="field"><label>产品线</label><select id="p_sku_code" onchange="onMetaFieldChange()"></select></div>
                     <div class="field"><label>计划发布日期</label><input type="date" id="p_sched_date" onchange="onMetaFieldChange()" /></div>
                   </div>
                   <div class="grid-2">
-                    <div class="field"><label>内容对标母版</label><select id="p_template_id" onchange="onMetaFieldChange()"></select></div>
-                    <div class="field"><label>核心卖点简报（给 AI 的写作要点）</label><input type="text" id="p_topic_brief" oninput="onMetaFieldChange()" /></div>
+                    <div class="field"><label>内容模板</label><select id="p_template_id" onchange="onMetaFieldChange()"></select></div>
+                    <div class="field"><label>写作要点（产品卖点、目标买家、询盘方式）</label><input type="text" id="p_topic_brief" oninput="onMetaFieldChange()" /></div>
                   </div>
                 </div>
               </div>
@@ -264,8 +226,8 @@
               <div class="plat-bar">
                 <div class="plat-pills" id="composerPlatPills"></div>
                 <div class="seg-switch">
-                  <button class="seg-btn active" data-cmode="single" onclick="switchComposerMode('single')">单平台精编</button>
-                  <button class="seg-btn" data-cmode="all" onclick="switchComposerMode('all')">全平台卡片</button>
+                  <button class="seg-btn active" data-cmode="single" onclick="switchComposerMode('single')">编辑文案</button>
+                  <button class="seg-btn" data-cmode="all" onclick="switchComposerMode('all')">全部平台</button>
                 </div>
               </div>
 
@@ -277,15 +239,19 @@
                       <span id="compPlatIcon"></span>
                       <div>
                         <strong id="compPlatTitle" style="font-size:13.5px">Instagram Reels</strong>
-                        <div class="muted" id="compPlatHint" style="font-size:11.5px">前 125 字决定展开率 · 建议 6–8 个高精准英文标签</div>
+                        <div class="muted" id="compPlatHint" style="font-size:11.5px">把主要卖点放在开头</div>
                       </div>
                     </div>
-                    <button class="btn btn-soft btn-xs" onclick="copyActivePlatformText()">一键复制文案</button>
+                    <div class="composer-copy">
+                      <button class="btn btn-soft btn-xs" onclick="copyActivePlatformText('body')">复制正文</button>
+                      <button class="btn btn-ghost btn-xs" id="copyCombined" onclick="copyActivePlatformText()" title="包含已填写的标题、正文和评论">合并复制</button>
+                    </div>
                   </div>
                   <div class="composer-card-body">
                     <div class="field" id="compTitleWrap" style="display:none">
                       <div style="display:flex;justify-content:space-between;align-items:center">
                         <label id="compTitleLabel">视频标题</label>
+                        <button class="btn btn-ghost btn-xs" onclick="copyActivePlatformText('title')">复制标题</button>
                         <span class="muted" id="compTitleCount" style="font-size:11.5px">0 / 100</span>
                       </div>
                       <input type="text" id="compActiveTitle" class="clean-title-input" oninput="onComposerInput()" />
@@ -293,11 +259,12 @@
 
                     <div class="field" style="margin-bottom:0">
                       <label id="compBodyLabel" style="margin-bottom:2px">发布正文</label>
-                      <textarea id="compActiveBody" class="clean-editor" oninput="onComposerInput()" placeholder="点击右上角「AI 生成全平台初稿」，或直接在此编辑..."></textarea>
+                      <textarea id="compActiveBody" class="clean-editor" oninput="onComposerInput()" placeholder="输入要发布的内容，或用 AI 生成初稿"></textarea>
                     </div>
 
                     <div class="field" id="compExtraWrap" style="display:none;margin-top:10px;margin-bottom:0">
-                      <label id="compExtraLabel">首评置顶引导（互动询盘）</label>
+                      <div class="field-tools"><label id="compExtraLabel">首条评论</label>
+                        <button class="btn btn-ghost btn-xs" onclick="copyActivePlatformText('extra')">复制评论</button></div>
                       <textarea id="compActiveExtra" rows="2" class="clean-title-input" style="font-weight:500 !important;font-size:12.5px !important;min-height:54px" oninput="onComposerInput()"></textarea>
                     </div>
 
@@ -311,11 +278,11 @@
                     </div>
 
                     <div class="ai-tools-row">
-                      <span class="ai-tools-label">AI 单平台精修：</span>
-                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('stronger_hook')">强化开头钩子</button>
-                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('shorter')">精简更利落</button>
-                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('seo_boost')">强化买家搜索词</button>
-                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('rewrite')">换个角度重写</button>
+                      <span class="ai-tools-label">AI 改写</span>
+                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('stronger_hook')">突出开头卖点</button>
+                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('shorter')">精简文案</button>
+                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('seo_boost')">补充买家常搜词</button>
+                      <button class="btn btn-ghost btn-xs" onclick="rewriteActivePlatform('rewrite')">换个角度写</button>
                     </div>
 
                     <div class="tag-cloud" id="compTagCloud"></div>
@@ -336,11 +303,11 @@
                       <circle class="cr-track" cx="20" cy="20" r="16"></circle>
                       <circle class="cr-fill" id="complianceRingArc" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="0"></circle>
                     </svg>
-                    <span id="complianceScoreTxt">100</span>
+                    <span id="complianceScoreTxt">–</span>
                   </div>
                   <div>
-                    <strong style="font-size:12px;display:block;line-height:1.2">发前红线质检仪</strong>
-                    <span class="muted" id="complianceScoreSub" style="font-size:10.5px">实时扫描红线与字数</span>
+                    <strong style="font-size:12px;display:block;line-height:1.2">发布前检查</strong>
+                    <span class="muted" id="complianceScoreSub" style="font-size:10.5px">检查用词与字数</span>
                   </div>
                 </div>
                 <div class="radar-items" id="complianceRadar"></div>
@@ -356,10 +323,10 @@
                   <button class="dev-btn" data-dev="desktop" onclick="setPreviewDevice('desktop')">桌面</button>
                 </div>
                 <div class="dev-seg" id="previewSubModeSeg">
-                  <button class="dev-btn active" data-pmode="video" onclick="setPreviewMediaMode('video')">实播</button>
+                  <button class="dev-btn active" data-pmode="video" onclick="setPreviewMediaMode('video')">视频</button>
                   <button class="dev-btn" data-pmode="image" id="btnPreviewSlides" onclick="setPreviewMediaMode('image')">多图</button>
-                  <button class="dev-btn" data-pmode="grid" id="btnPreviewGrid" onclick="setPreviewMediaMode('grid')">网格</button>
-                  <button class="dev-btn" id="btnTopSoundToggle" onclick="togglePreviewMute()" title="开关真机视频声音">静音</button>
+                  <button class="dev-btn" data-pmode="grid" id="btnPreviewGrid" onclick="setPreviewMediaMode('grid')">主页</button>
+                  <button class="dev-btn" id="btnTopSoundToggle" onclick="togglePreviewMute()" title="打开或关闭预览声音">静音</button>
                 </div>
               </div>
               <div class="phone-fit-box" id="phoneFitBox">
@@ -371,7 +338,10 @@
                   </div>
                 </div>
               </div>
-              <div class="device-foot-hint" id="deviceSpecFoot">iPhone 16 Pro (19.5:9) · 点赞 / 评论 / 展开均可真实互动</div>
+              <div class="preview-footer">
+                <div class="device-foot-hint" id="deviceSpecFoot">iPhone 16 Pro · 模拟预览</div>
+                <label title="显示文字和主体的建议摆放范围，避免被平台按钮遮挡"><input id="safeZone" type="checkbox" class="toggle" />安全区</label>
+              </div>
             </div>
           </div>
 
@@ -396,39 +366,39 @@
             <div>
               <div class="card">
                 <div class="card-head">
-                  <h2>封面与图钉排版微调（实时同步右侧画布）</h2>
-                  <button class="btn btn-primary btn-sm" onclick="triggerRenderVisuals()">导出全部高清静图（含官网4卡）</button>
+                  <h2>封面与配图文字</h2>
+                  <button class="btn btn-primary btn-sm" onclick="triggerRenderVisuals()">生成全部高清图片</button>
                 </div>
                 <div class="grid-2">
-                  <div class="field"><label>9:16 封面眉标</label><input type="text" id="c_cover_kicker" oninput="scheduleLivePreview();markDirty()" /></div>
-                  <div class="field"><label>9:16 封面主大字</label><input type="text" id="c_cover_headline" oninput="scheduleLivePreview();markDirty()" /></div>
-                  <div class="field"><label>9:16 品牌强调色高亮词</label><input type="text" id="c_cover_badge" oninput="scheduleLivePreview();markDirty()" /></div>
-                  <div class="field"><label>9:16 动作工序短词</label><input type="text" id="c_cover_steps" oninput="scheduleLivePreview();markDirty()" /></div>
+                  <div class="field"><label>竖版封面顶部小标题</label><input type="text" id="c_cover_kicker" oninput="scheduleLivePreview();markDirty()" /></div>
+                  <div class="field"><label>竖版封面主标题</label><input type="text" id="c_cover_headline" oninput="scheduleLivePreview();markDirty()" /></div>
+                  <div class="field"><label>需要用品牌色突出的词</label><input type="text" id="c_cover_badge" oninput="scheduleLivePreview();markDirty()" /></div>
+                  <div class="field"><label>工艺或动作描述</label><input type="text" id="c_cover_steps" oninput="scheduleLivePreview();markDirty()" /></div>
                 </div>
                 <div class="grid-2">
                   <div class="field">
-                    <label>封面水平焦点：<span id="lblFocusX">55%</span></label>
+                    <label>封面左右位置：<span id="lblFocusX">55%</span></label>
                     <input type="range" id="vp_x" min="0" max="100" value="55" oninput="onFocusSliderChange();markDirty()" />
                   </div>
                   <div class="field">
-                    <label>封面垂直焦点：<span id="lblFocusY">50%</span></label>
+                    <label>封面上下位置：<span id="lblFocusY">50%</span></label>
                     <input type="range" id="vp_y" min="0" max="100" value="50" oninput="onFocusSliderChange();markDirty()" />
                   </div>
                 </div>
                 <div class="grid-2">
                   <div class="field"><label>Pinterest 2:3 标题</label><textarea id="c_pin_headline" rows="2" oninput="scheduleLivePreview();markDirty()"></textarea></div>
-                  <div class="field"><label>Pinterest 2:3 副标</label><input type="text" id="c_pin_sub" oninput="scheduleLivePreview();markDirty()" /></div>
+                  <div class="field"><label>Pinterest 2:3 副标题</label><input type="text" id="c_pin_sub" oninput="scheduleLivePreview();markDirty()" /></div>
                 </div>
                 <div class="grid-2">
-                  <div class="field"><label>4:5 信息流主图标题</label><textarea id="c_post45_headline" rows="2" oninput="scheduleLivePreview();markDirty()"></textarea></div>
-                  <div class="field"><label>4:5 信息流副标</label><input type="text" id="c_post45_sub" oninput="scheduleLivePreview();markDirty()" /></div>
+                  <div class="field"><label>4:5 配图标题</label><textarea id="c_post45_headline" rows="2" oninput="scheduleLivePreview();markDirty()"></textarea></div>
+                  <div class="field"><label>4:5 配图副标题</label><input type="text" id="c_post45_sub" oninput="scheduleLivePreview();markDirty()" /></div>
                 </div>
               </div>
 
               <div class="card">
                 <div class="card-head">
-                  <h2>本期视觉底图池（点选绑定到封面 / 图钉 / 4:5）</h2>
-                  <button class="btn btn-ghost btn-sm" onclick="switchView('assets')">去素材库局部去标或上传</button>
+                  <h2>本期可用图片</h2>
+                  <button class="btn btn-ghost btn-sm" onclick="switchView('assets')">去素材库选图</button>
                 </div>
                 <div class="grid-3" id="studioImagePool"></div>
               </div>
@@ -438,7 +408,7 @@
               <div class="canvas-toolbar">
                 <div class="slot-pills">
                   <button class="slot-pill active" data-slot="cover_9x16" onclick="selectPreviewSlot('cover_9x16')">9:16 封面</button>
-                  <button class="slot-pill" data-slot="pin_2x3" onclick="selectPreviewSlot('pin_2x3')">2:3 图钉</button>
+                  <button class="slot-pill" data-slot="pin_2x3" onclick="selectPreviewSlot('pin_2x3')">2:3 配图</button>
                   <button class="slot-pill" data-slot="post_4x5" onclick="selectPreviewSlot('post_4x5')">4:5 主图</button>
                   <button class="slot-pill" data-slot="cover_16x9" onclick="selectPreviewSlot('cover_16x9')">16:9 横封面</button>
                 </div>
@@ -446,18 +416,18 @@
               </div>
               <div style="display:flex;gap:14px;margin-bottom:10px;font-size:12px;color:#cfd6e2">
                 <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
-                  <input type="checkbox" id="chkIgGrid" checked onchange="toggleLiveGuides()" /> IG 1:1 网格框
+                  <input type="checkbox" id="chkIgGrid" checked onchange="toggleLiveGuides()" /> Instagram 主页裁剪范围
                 </label>
                 <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
-                  <input type="checkbox" id="chkSafeBot" checked onchange="toggleLiveGuides()" /> 底部 24% 安全区
+                  <input type="checkbox" id="chkSafeBot" checked onchange="toggleLiveGuides()" /> 底部留白提示
                 </label>
               </div>
               <div class="canvas-viewport" id="liveViewport">
                 <iframe id="liveCanvasFrame" sandbox="allow-same-origin"></iframe>
                 <div class="guide-ig on" id="liveIgGuide"></div>
-                <div class="guide-safe on" id="liveSafeGuide">底部 24% 留空安全区</div>
+                <div class="guide-safe on" id="liveSafeGuide">底部 24% 建议留空</div>
               </div>
-              <div style="text-align:center;margin-top:8px;font-size:11.5px;color:#94a3b8">所见即所得实时画布 · 与导出高清图完全一致</div>
+              <div style="text-align:center;margin-top:8px;font-size:11.5px;color:#94a3b8">修改文字或位置后，预览会自动更新</div>
             </div>
           </div>
         </div>
@@ -467,22 +437,22 @@
           <div class="grid-2" style="grid-template-columns:1.35fr 0.65fr;align-items:start">
             <div class="card">
               <div class="card-head">
-                <h2>视频时间轴与 V3 广播级出片</h2>
+                <h2>视频剪辑</h2>
                 <div style="display:flex;gap:8px;align-items:center">
-                  <span class="muted" id="timelineTotalDur">0.0 秒</span>
-                  <button class="btn btn-ghost btn-sm" onclick="triggerBuildVideos()">极速无配音版</button>
-                  <button class="btn btn-primary btn-sm" onclick="triggerBuildVideosV3()">V3 广播级出片</button>
+                  <span class="muted" id="timelineTotalDur"></span>
+                  <button class="btn btn-ghost btn-sm" onclick="triggerBuildVideos()">生成无配音视频</button>
+                  <button class="btn btn-primary btn-sm" onclick="triggerBuildVideosV3()">生成配音视频</button>
                 </div>
               </div>
 
               <div class="v3-pro-panel">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-                  <strong style="font-size:13px;color:#fff">V3 广播级参数（放大 50% 左上标 · 560px 无重影大气收尾 · 自动闪避 -16 LUFS）</strong>
-                  <button class="btn btn-sm" style="background:rgba(255,255,255,0.14);color:#fff" id="btnGenVoScript" onclick="generateVoiceoverWithAI()">AI 一键写逐镜解说词</button>
+                  <strong style="font-size:13px;color:#fff">英文旁白与画质</strong>
+                  <button class="btn btn-sm" style="background:rgba(255,255,255,0.14);color:#fff" id="btnGenVoScript" onclick="generateVoiceoverWithAI()">AI 生成旁白</button>
                 </div>
                 <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
                   <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px">
-                    解说音色
+                    旁白声音
                     <select id="v3VoiceSelect" style="width:auto;padding:4px 9px;font-size:12px">
                       <option value="en-US-AndrewMultilingualNeural" selected>美式沉稳男声 (Andrew · 推荐)</option>
                       <option value="en-US-BrianNeural">美式自然男声 (Brian)</option>
@@ -491,29 +461,25 @@
                   </label>
                   <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px;cursor:pointer">
                     <input type="checkbox" id="v3GpuSrCheck" checked />
-                    RTX 5060 Ti 4× GPU 自动超分 720p 镜头 + 光流稳速补帧
+                    提升低清视频画质（处理时间较长）
                   </label>
                 </div>
-                <textarea id="v3VoiceLines" rows="3" placeholder="点击右上角「AI 一键写逐镜解说词」自动按镜头生成英文旁白，或在下方每段镜头卡片里逐句精修..." style="font-size:12px;min-height:66px"></textarea>
+                <p id="voiceHint" aria-live="polite"></p>
+                  <textarea id="v3VoiceLines" oninput="onVoiceoverEdit()" rows="3" placeholder="每行写一句英文旁白，按镜头顺序排列。也可以用 AI 生成。" style="font-size:12px;min-height:66px"></textarea>
               </div>
 
               <div class="nle-dock" id="nleTimelineDock">
                 <div class="nle-dock-head">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span class="nle-rec-dot"></span>
-                    <strong style="font-size:12px;letter-spacing:0.6px;color:#f8fafc">PRO NLE 多轨预览 · VIDEO / VO / CAPTIONS / OUTRO</strong>
+                    <strong style="font-size:12px;letter-spacing:0.6px;color:#f8fafc">时间轴</strong>
                   </div>
-                  <div class="nle-badges">
-                    <span class="nle-chip">30 FPS</span>
-                    <span class="nle-chip">1080×1920</span>
-                    <span class="nle-chip accent">-16 LUFS</span>
-                  </div>
+                  <span class="timeline-hint">点选画面，跳转到对应镜头</span>
                 </div>
                 <div class="nle-ruler" id="nleRuler"></div>
                 <div class="nle-tracks">
-                  <div class="nle-track-row"><span class="nle-track-lbl">V1 镜头</span><div class="nle-track-lane" id="nleVideoLane"></div></div>
-                  <div class="nle-track-row"><span class="nle-track-lbl">A1 旁白</span><div class="nle-track-lane nle-audio-lane" id="nleAudioLane"></div></div>
-                  <div class="nle-track-row"><span class="nle-track-lbl">T1 字幕</span><div class="nle-track-lane nle-sub-lane" id="nleSubLane"></div></div>
+                  <div class="nle-track-row"><span class="nle-track-lbl">画面</span><div class="nle-track-lane" id="nleVideoLane"></div></div>
+                  <div class="nle-track-row"><span class="nle-track-lbl">旁白</span><div class="nle-track-lane nle-audio-lane" id="nleAudioLane"></div></div>
+                  <div class="nle-track-row"><span class="nle-track-lbl">字幕</span><div class="nle-track-lane nle-sub-lane" id="nleSubLane"></div></div>
                 </div>
               </div>
 
@@ -522,10 +488,10 @@
 
             <div class="card">
               <div class="card-head">
-                <h2>零商标干净镜头库</h2>
-                <button class="btn btn-ghost btn-sm" onclick="switchView('assets')">去截取新镜头</button>
+                <h2>收藏镜头</h2>
+                <button class="btn btn-ghost btn-sm" onclick="switchView('assets')">去素材库截取</button>
               </div>
-              <p class="muted" style="margin-bottom:10px">已人工核验零他牌 Logo，点击一键插入时间轴。</p>
+              <p class="muted" style="margin-bottom:10px">点击「加入」将镜头放到视频末尾。</p>
               <div id="studioVerifiedClips"></div>
             </div>
           </div>
@@ -535,195 +501,134 @@
         <div class="subpane" id="sub-qc">
           <div class="card">
             <div class="card-head">
-              <h2>自动化体检与发布审批闸门</h2>
+              <h2>成品检查</h2>
               <div style="display:flex;gap:8px">
-                <button class="btn btn-green" onclick="approveAndGoPublish()">审核通过，前往分发打包</button>
+                <button class="btn btn-green" onclick="approveAndGoPublish()">审核通过，前往分发</button>
               </div>
             </div>
             <div class="qc-badges" id="qcBadges"></div>
           </div>
           <div class="grid-2">
             <div class="card">
-              <div class="card-head"><h2>主视频在线播放核查（9:16）</h2></div>
+              <div class="card-head"><h2>竖版视频预览</h2></div>
               <div id="qcVideoPlayer" class="muted">尚未生成视频</div>
             </div>
             <div class="card">
-              <div class="card-head"><h2>主视频 12 帧实拍与零商标抽检图</h2></div>
-              <div id="qcCheckSheet" class="muted">生成视频后自动输出 12 帧抽检图</div>
+              <div class="card-head"><h2>画面抽查（请检查产品细节和其他品牌标识）</h2></div>
+              <div id="qcCheckSheet" class="muted">生成视频后可在这里查看抽样画面</div>
             </div>
           </div>
           <div class="card">
-            <div class="card-head"><h2>已渲染高清成品图一览</h2></div>
+            <div class="card-head"><h2>已生成的图片</h2></div>
             <div class="grid-4" id="qcVisualsGrid"></div>
           </div>
         </div>
       </section>
 
-      <!-- ==================== VIEW 2.5: LIVE ASSET SONAR RADAR & CRAWLER CENTER ==================== -->
+      <!-- ==================== VIEW 2.5: MATERIAL COLLECTION ==================== -->
       <section class="view" id="view-crawler">
         <div class="page-header">
           <div>
-            <h1>全网素材声呐雷达中心</h1>
-            <p class="muted">实时雷达扫描欧美商用标杆站、全网图源与 YouTube 高清 B-roll · 四级自动过滤（黑名单拦截 / 分辨率门禁 / 感知去重 / RTX 自动去标净化）</p>
+            <h1>素材采集</h1>
+            <p class="muted">选择来源和产品线，采集的图片或视频会自动存入素材库。</p>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost" onclick="switchView('assets')">查看全部素材库</button>
-            <button class="btn btn-primary" id="btnStartCrawl" onclick="startCrawlJob()">启动雷达全网扫描</button>
+            <button class="btn btn-ghost" onclick="switchView('assets')">查看素材库</button>
+            <button class="btn btn-primary" id="btnStartCrawl" onclick="startCrawlJob()">开始采集</button>
           </div>
         </div>
 
-        <!-- HERO LIVE SONAR RADAR DECK -->
-        <div class="radar-deck" id="radarCommandDeck">
-          <div class="radar-scope-box">
-            <div class="radar-scope" id="assetRadarScope">
-              <div class="radar-ring r1"></div>
-              <div class="radar-ring r2"></div>
-              <div class="radar-ring r3"></div>
-              <div class="radar-axis-h"></div>
-              <div class="radar-axis-v"></div>
-              <div class="radar-sweep"></div>
-              <div class="radar-pulse-wave"></div>
-              <div class="radar-core"></div>
-              <div class="radar-blips" id="radarBlipsLayer"></div>
-            </div>
-            <div class="radar-scope-caption">
-              <span class="radar-live-dot" id="radarLiveDot"></span>
-              <span id="radarStatusLabel">STANDBY · 待命侦测中</span>
-            </div>
-          </div>
-
-          <div class="radar-telemetry">
-            <div class="radar-tele-head">
-              <div>
-                <div class="radar-kicker">LIVE ASSET SONAR · MULTI-SOURCE HARVESTER</div>
-                <h2 id="radarMissionHeadline">已锁定当前品牌对标源星座，随时启动全网扫网</h2>
-              </div>
-              <span class="radar-mode-badge" id="radarModeBadge">SHOPIFY /PRODUCTS.JSON</span>
-            </div>
-
-            <div class="radar-funnel" id="radarFunnelSteps">
-              <div class="rf-step active" data-stage="0">
-                <span class="rf-num">01</span>
-                <div class="rf-title">全网多源探测</div>
-                <div class="rf-val" id="rfVal0">就绪</div>
-              </div>
-              <div class="rf-arrow">→</div>
-              <div class="rf-step" data-stage="1">
-                <span class="rf-num">02</span>
-                <div class="rf-title">品牌黑名单拦截</div>
-                <div class="rf-val" id="rfVal1">0 拦截</div>
-              </div>
-              <div class="rf-arrow">→</div>
-              <div class="rf-step" data-stage="2">
-                <span class="rf-num">03</span>
-                <div class="rf-title">画质与去重滤网</div>
-                <div class="rf-val" id="rfVal2">≥1000px</div>
-              </div>
-              <div class="rf-arrow">→</div>
-              <div class="rf-step" data-stage="3">
-                <span class="rf-num">04</span>
-                <div class="rf-title">净水入库 / 净化</div>
-                <div class="rf-val" id="rfVal3">0 入库</div>
-              </div>
-            </div>
-
-            <div class="radar-log-strip">
-              <span class="radar-log-prefix">SIGNAL</span>
-              <span id="radarLiveFeedText">等待指令 · 可勾选下方对标同行站点，雷达盘将实时锁定目标坐标</span>
-            </div>
-          </div>
-        </div>
 
         <div class="subtabs" id="crawlerModeTabs">
-          <button class="subtab active" data-cmode="shopify" onclick="switchCrawlerMode('shopify')">欧美标杆站直采 (Shopify)</button>
-          <button class="subtab" data-cmode="web_image" onclick="switchCrawlerMode('web_image')">关键词全网高清图</button>
-          <button class="subtab" data-cmode="youtube" onclick="switchCrawlerMode('youtube')">YouTube 高清实拍视频</button>
-          <button class="subtab" data-cmode="direct_url" onclick="switchCrawlerMode('direct_url')">粘贴链接直采</button>
+          <button class="subtab active" data-cmode="shopify" onclick="switchCrawlerMode('shopify')">同行网站（Shopify）</button>
+          <button class="subtab" data-cmode="web_image" onclick="switchCrawlerMode('web_image')">搜索图片</button>
+          <button class="subtab" data-cmode="youtube" onclick="switchCrawlerMode('youtube')">YouTube 视频</button>
+          <button class="subtab" data-cmode="direct_url" onclick="switchCrawlerMode('direct_url')">粘贴链接</button>
         </div>
 
         <div class="crawler-layout">
           <div class="card">
             <div class="card-head">
-              <h2>采集参数与自动净化策略</h2>
-              <span class="muted" id="crawlerTargetProjectBadge">当前关联计划：未选择</span>
+              <h2>采集设置</h2>
+              <span class="muted" id="crawlerTargetProjectBadge">未选择计划</span>
             </div>
 
             <div class="grid-2">
               <div class="field">
-                <label>归类产品线（自动存至该产品线目录）</label>
+                <label>保存到产品线</label>
                 <select id="cr_sku" onchange="onCrawlerSkuChange()"></select>
               </div>
               <div class="field">
-                <label id="cr_limit_label">本次采集上限（张/条）</label>
+                <label id="cr_limit_label">最多采集数量</label>
                 <input type="number" id="cr_limit" value="8" min="1" max="30" />
               </div>
             </div>
 
             <div class="field" id="cr_keywords_wrap">
-              <label>检索关键词（英文效果最佳，留空将按上方产品线自动生成）</label>
-              <input type="text" id="cr_keywords" placeholder="例如：urethane dumbbells commercial gym, cast urethane bumper plates" />
+              <label>搜索关键词（建议用英文，留空自动匹配产品线）</label>
+              <input type="text" id="cr_keywords" placeholder="输入产品英文名、材质或工艺" />
             </div>
 
             <div id="cr_shopify_wrap">
               <div class="field">
-                <label>勾选欧美标杆站（优先探测 /products.json 获取无压缩高清原图）</label>
+                <label>选择同行网站（可多选）</label>
                 <div class="store-chip-grid" id="crStoreList"></div>
               </div>
               <div class="field">
-                <label>补充任意自定义 Shopify 站点域名（选填，逗号分隔）</label>
-                <input type="text" id="cr_custom_domains" placeholder="例如：watsonfitness.co.uk, jordanfitness.com" />
+                <label>其他 Shopify 网站（选填，用逗号分隔）</label>
+                <input type="text" id="cr_custom_domains" oninput="renderAssetRadar()" placeholder="例如 example.com, shop.example.com" />
               </div>
             </div>
 
             <div id="cr_direct_wrap" style="display:none">
               <div class="field">
                 <label>粘贴图片或 YouTube / Shorts 链接（每行一条，最多 15 条）</label>
-                <textarea id="cr_direct_urls" rows="5" placeholder="https://www.youtube.com/shorts/...\nhttps://.../product_photo.jpg"></textarea>
+                <textarea id="cr_direct_urls" oninput="renderAssetRadar()" rows="5" placeholder="每行粘贴一个图片或 YouTube 视频链接"></textarea>
               </div>
             </div>
 
             <div class="grid-2">
               <div class="field" id="cr_minw_wrap">
-                <label>图片最低宽度门禁（px）</label>
-                <select id="cr_min_width">
-                  <option value="1000" selected>≥ 1000 px（独立站/社媒高清标准）</option>
-                  <option value="800">≥ 800 px（适度放宽）</option>
-                  <option value="1200">≥ 1200 px（仅收超高像素大图）</option>
+                <label>图片最小宽度</label>
+                <select id="cr_min_width" onchange="renderAssetRadar()">
+                  <option value="1000" selected>1000 像素（推荐）</option>
+                  <option value="800">800 像素（更多结果）</option>
+                  <option value="1200">1200 像素（更清晰）</option>
                 </select>
               </div>
               <div class="field" id="cr_maxsec_wrap" style="display:none">
-                <label>视频最长时长门禁（秒）</label>
-                <select id="cr_max_sec">
-                  <option value="60">≤ 60 秒（Shorts/Reels 节奏）</option>
-                  <option value="120" selected>≤ 120 秒（推荐，剔除冗长访谈）</option>
-                  <option value="180">≤ 180 秒（最长 3 分钟）</option>
+                <label>视频最长时长</label>
+                <select id="cr_max_sec" onchange="renderAssetRadar()">
+                  <option value="60">1 分钟</option>
+                  <option value="120" selected>2 分钟（推荐）</option>
+                  <option value="180">3 分钟</option>
                 </select>
               </div>
               <div class="field">
-                <label>自动生效的品牌禁卖黑名单（同步品牌中心）</label>
-                <div class="crawl-blacklist-bar" id="crBlacklistPreview">自动读取当前品牌黑名单...</div>
+                <label>排除含这些词的素材（在品牌中心修改）</label>
+                <div class="crawl-blacklist-bar" id="crBlacklistPreview">正在读取排除词…</div>
               </div>
             </div>
 
             <div class="crawl-auto-box" id="crAutoPurifyBox">
               <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer">
-                <input type="checkbox" id="cr_auto_purify_chk" checked style="margin-top:3px;width:16px;height:16px;accent-color:var(--accent)" onchange="toggleCrawlerPurifyOpts()" />
+                <input type="checkbox" id="cr_auto_purify_chk" checked class="toggle" onchange="toggleCrawlerPurifyOpts()" />
                 <div>
-                  <strong style="font-size:13px;color:var(--text);display:block">采完自动一键去标净化为 OEM 可用素材（全自动 · 无需手动画笔涂抹）</strong>
-                  <span class="muted" style="font-size:12px">采集完成后，系统自动抹除竞品 Logo 与水印并直接送入当前内容计划的底图池</span>
+                  <strong style="font-size:13px;color:var(--text);display:block">采集后自动去除图片标识</strong>
+                  <span class="muted" style="font-size:12px"><span id="crawlPlanHint">处理后的图片会加入当前计划。</span>发布前请检查图片细节和使用授权。</span>
                 </div>
               </label>
               <div id="crAutoPurifyOpts" class="grid-2" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border)">
                 <div class="field" style="margin-bottom:0">
-                  <label>自动净化模式</label>
+                  <label>图片处理方式</label>
                   <select id="cr_auto_goal">
-                    <option value="auto_blank_oem" selected>纯净无标 OEM 工厂实拍（推荐）</option>
-                    <option value="auto_your_brand">客户定制位「YOUR LOGO」模内示意</option>
-                    <option value="auto_hd_restore">单反级超清复刻 + 自动去标</option>
+                    <option value="auto_blank_oem" selected>去除标识（推荐）</option>
+                    <option value="auto_your_brand">展示客户 Logo 定制位置</option>
+                    <option value="auto_hd_restore">去除标识并提高清晰度</option>
                   </select>
                 </div>
                 <div class="field" style="margin-bottom:0">
-                  <label>自动净化前几张图片（节省等待时间）</label>
+                  <label>自动处理数量</label>
                   <select id="cr_auto_max">
                     <option value="2">前 2 张</option>
                     <option value="4" selected>前 4 张（推荐）</option>
@@ -734,23 +639,48 @@
             </div>
 
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
-              <button class="btn btn-primary" onclick="startCrawlJob()">立即启动自动采集</button>
+              <button class="btn btn-ghost" onclick="startCrawlJob()">开始采集</button>
             </div>
           </div>
 
           <div>
             <div class="card">
               <div class="card-head">
-                <h2>本次采集结果（支持一键自动去标）</h2>
-                <button class="btn btn-dark btn-xs" id="btnPurifyAllCrawled" style="display:none" onclick="purifyAllCrawledImages()">全部一键去标加入当前期</button>
+                <h2 id="crawlPreviewTitle">本次采集</h2>
+                <button class="btn btn-dark btn-xs" id="btnPurifyAllCrawled" style="display:none" onclick="purifyAllCrawledImages()">全部处理并加入本期</button>
               </div>
-              <div id="crawlerResultSummary" class="muted" style="margin-bottom:10px">点击右上角「启动雷达全网扫描」，新入库的高清素材将实时展示在这里，并自动同步进素材库。</div>
               <div class="crawl-res-grid" id="crawlerResultGrid"></div>
+              <div id="crawlerResultSummary" class="muted" aria-live="polite">开始采集后，可在这里预览新素材。</div>
+              <details class="scan-details" id="scanDetails">
+                <summary>采集详情 · <span id="radarLiveFeedText"></span></summary>
+                <div class="radar-funnel" id="radarFunnelSteps">
+                      <div class="rf-step active" data-stage="0">
+                        <span class="rf-num">01</span>
+                        <div class="rf-title">查找素材</div>
+                        <div class="rf-val" id="rfVal0">就绪</div>
+                      </div>
+                      <div class="rf-step" data-stage="1">
+                        <span class="rf-num">02</span>
+                        <div class="rf-title">排除词</div>
+                        <div class="rf-val" id="rfVal1">待检查</div>
+                      </div>
+                      <div class="rf-step" data-stage="2">
+                        <span class="rf-num">03</span>
+                        <div class="rf-title">画质与重复项</div>
+                        <div class="rf-val" id="rfVal2">≥1000px</div>
+                      </div>
+                      <div class="rf-step" data-stage="3">
+                        <span class="rf-num">04</span>
+                        <div class="rf-title">保存素材</div>
+                        <div class="rf-val" id="rfVal3">待开始</div>
+                      </div>
+                    </div>
+              </details>
             </div>
 
             <div class="card">
               <div class="card-head">
-                <h2>近期采集记录</h2>
+                <h2>采集记录</h2>
                 <span class="muted" id="crawlHistoryCount">0 条</span>
               </div>
               <div id="crawlerHistoryList" class="muted">暂无采集记录</div>
@@ -763,42 +693,47 @@
       <section class="view" id="view-assets">
         <div class="page-header">
           <div>
-            <h1>数字素材与干净镜头库</h1>
-            <p class="muted">勾选多张图片即可底部「一键批量全自动去标」 · 点单张图片可零画笔一键 OEM 净化 · 点视频可截取零商标片段</p>
+            <h1>素材库</h1>
+            <p class="muted">点击图片可编辑，勾选多张可批量处理。点击视频可截取片段或选取封面。</p>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-primary" onclick="switchView('crawler')">去自动采集新素材</button>
+            <button class="btn btn-ghost" onclick="switchView('crawler')">去采集素材</button>
+            <button class="btn btn-primary" onclick="document.getElementById('fileUploadInput').click()">＋ 上传本地素材</button>
           </div>
         </div>
 
-        <div class="dropzone" id="uploadDropzone" onclick="document.getElementById('fileUploadInput').click()">
+        <div class="dropzone" id="uploadDropzone" role="button" tabindex="0" onclick="document.getElementById('fileUploadInput').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
           <input type="file" id="fileUploadInput" multiple accept=".mp4,.mov,.webm,.jpg,.jpeg,.png,.webp" style="display:none" onchange="handleFileUpload(this.files)" />
-          <div style="font-size:14.5px;font-weight:800;margin-bottom:4px">拖拽本地工厂视频或实拍图到这里，或点击选择上传</div>
-          <div class="muted" id="uploadStatusTxt">支持 MP4 / MOV / JPG / PNG / WebP · 原生流式入库当前品牌空间</div>
+          <span class="upload-icon"><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></span>
+          <div>
+            <strong>将图片或视频拖到这里，或点击选择文件</strong>
+            <div class="muted" id="uploadStatusTxt" aria-live="polite">支持 MP4、MOV、WebM、JPG、PNG 和 WebP</div>
+          </div>
         </div>
 
-        <div class="subtabs">
-          <button class="subtab active" data-asub="raw" onclick="switchAssetTab('raw')">原始素材库</button>
-          <button class="subtab" data-asub="clips" onclick="switchAssetTab('clips')">已核验干净镜头收藏库</button>
-        </div>
-
-        <div id="asub-raw">
-          <div class="card">
-            <div style="display:grid;grid-template-columns:1.2fr 0.7fr 0.7fr 1.1fr auto;gap:8px;margin-bottom:14px">
-              <select id="v_sku" onchange="loadVault(1)"></select>
-              <select id="v_type" onchange="loadVault(1)">
+        <div class="vault-toolbar">
+          <div class="subtabs">
+            <button class="subtab active" data-asub="raw" onclick="switchAssetTab('raw')">全部素材 <span id="assetCount"></span></button>
+            <button class="subtab" data-asub="clips" onclick="switchAssetTab('clips')">收藏镜头 <span id="clipCount"></span></button>
+          </div>
+          <div class="vault-filters" id="vaultFilters">
+              <select id="v_sku" aria-label="产品线" onchange="loadVault(1)"></select>
+              <select id="v_type" aria-label="格式" onchange="loadVault(1)">
                 <option value="all">全部格式</option>
                 <option value="video">仅看视频</option>
                 <option value="image">仅看图片</option>
               </select>
-              <select id="v_scope" onchange="loadVault(1)">
+              <select id="v_scope" aria-label="来源" onchange="loadVault(1)">
                 <option value="all">全部来源</option>
-                <option value="upload">仅看本地上传</option>
-                <option value="vault">仅看资产库</option>
+                <option value="upload">上传和采集</option>
+                <option value="vault">品牌文件夹</option>
               </select>
-              <input type="text" id="v_q" placeholder="搜索文件名 / 产品线 / 来源..." onkeydown="if(event.key==='Enter')loadVault(1)" />
+              <input type="text" id="v_q" aria-label="搜索素材" placeholder="搜索文件名、产品线或来源" onkeydown="if(event.key==='Enter')loadVault(1)" />
               <button class="btn btn-dark btn-sm" onclick="loadVault(1)">筛选</button>
             </div>
+        </div>
+        <div id="asub-raw">
+          <div>
             <div class="vault-grid" id="vaultGrid"></div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
               <button class="btn btn-ghost btn-sm" id="btnPrevPage" onclick="changeVaultPage(-1)">上一页</button>
@@ -812,22 +747,22 @@
         <div class="batch-float-bar" id="vaultBatchBar">
           <div style="display:flex;align-items:center;gap:10px">
             <strong id="batchSelCount" style="font-size:13.5px;color:#fff">已选 0 张图片</strong>
-            <select id="batchPurifyGoal" style="width:auto;background:#1e293b;color:#fff;border-color:#334155;padding:5px 10px;font-size:12px">
-              <option value="auto_blank_oem">纯净无标 OEM 工厂实拍（自动抹除他牌标）</option>
-              <option value="auto_your_brand">客户定制位「YOUR LOGO」模内示意</option>
-              <option value="auto_hd_restore">单反级超清无标复刻（修复模糊图）</option>
+            <select id="batchPurifyGoal" aria-label="批量处理方式">
+              <option value="auto_blank_oem">去除图片标识</option>
+              <option value="auto_your_brand">展示客户 Logo 定制位置</option>
+              <option value="auto_hd_restore">去除标识并提高清晰度</option>
             </select>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-sm" style="background:rgba(255,255,255,0.12);color:#fff" onclick="clearVaultSelection()">清空勾选</button>
-            <button class="btn btn-primary btn-sm" onclick="runBatchAutoPurify()">一键批量全自动净化并加入当前期</button>
+            <button class="btn btn-sm" style="background:rgba(255,255,255,0.12);color:#fff" onclick="clearVaultSelection()">取消选择</button>
+            <button class="btn btn-primary btn-sm" onclick="runBatchAutoPurify()">批量处理并加入本期</button>
           </div>
         </div>
 
         <div id="asub-clips" style="display:none">
           <div class="card">
             <div class="card-head">
-              <h2>已核验零商标镜头资产</h2>
+              <h2>收藏镜头</h2>
               <span class="muted" id="vclipsCount">0 条镜头</span>
             </div>
             <div class="grid-4" id="verifiedClipsGrid"></div>
@@ -839,72 +774,104 @@
       <section class="view" id="view-brandkit">
         <div class="page-header">
           <div>
-            <h1>品牌中心（Brand Kit · 多品牌空间）</h1>
-            <p class="muted">全套画布、V3 视频落版、AI 撰稿与分发渠道均自动读取此品牌规范；新建品牌即可零代码扩展新业务</p>
+            <h1>品牌中心</h1>
+            <p class="muted">设置品牌介绍、视觉风格和常用平台，供文案、配图和视频制作使用。</p>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost" onclick="openNewBrandModal()">+ 新建品牌空间</button>
-            <button class="btn btn-primary" onclick="saveBrandKit()">保存品牌规范</button>
+            <button class="btn btn-ghost" onclick="openNewBrandModal()">+ 新建品牌</button>
+            <button class="btn btn-primary" onclick="saveBrandKit()">保存品牌设置</button>
           </div>
         </div>
 
-        <div class="grid-2">
+        <div class="grid-2 brand-layout">
           <div class="card">
-            <div class="card-head"><h2>身份与核心定位</h2></div>
+            <div class="card-head"><h2>品牌资料</h2><strong id="brandName"></strong></div>
             <div class="grid-2">
               <div class="field"><label>品牌名称</label><input type="text" id="bk_name" /></div>
               <div class="field"><label>业务模式</label>
                 <select id="bk_model">
-                  <option value="B2B_OEM">B2B 外贸制造 / OEM 私标</option>
-                  <option value="B2C_DTC">跨境独立站 / DTC 零售品牌</option>
-                  <option value="B2B_SERVICE">B2B 行业服务 / 代理商</option>
+                  <option value="B2B_OEM">外贸制造与贴牌代工</option>
+                  <option value="B2C_DTC">跨境零售与独立站</option>
+                  <option value="B2B_SERVICE">企业服务与代理</option>
                 </select>
               </div>
-              <div class="field"><label>品牌官网 URL</label><input type="text" id="bk_web" /></div>
+              <div class="field"><label>品牌官网</label><input type="text" id="bk_web" /></div>
               <div class="field"><label>商务邮箱</label><input type="text" id="bk_email" /></div>
             </div>
             <div class="oem-mode-box">
               <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer">
-                <input type="checkbox" id="bk_oem_only" style="margin-top:3px;width:16px;height:16px;accent-color:var(--accent)" />
+                <input type="checkbox" id="bk_oem_only" class="toggle" />
                 <div>
-                  <strong style="font-size:13px;color:var(--text);display:block">纯 OEM / ODM 幕后代工模式（不与客户争零售）</strong>
-                  <span class="muted" style="font-size:12px">开启后，全站 AI 文案、解说词和一键去标净化均以「帮全球买家定制属于他们自己的品牌（YOUR BRAND / YOUR LOGO）」为核心，避免把工厂写成 C 端零售品牌。</span>
+                  <strong style="font-size:13px;color:var(--text);display:block">专注代工业务（OEM / ODM）</strong>
+                  <span class="muted" style="font-size:12px">开启后，文案、旁白和定制示意图会突出为客户贴牌生产的能力，避免使用面向零售消费者的说法。</span>
                 </div>
               </label>
             </div>
-            <div class="field"><label>一句话中文定位</label><input type="text" id="bk_tagline" /></div>
-            <div class="field"><label>品牌使命与价值升华（如推动全球全民健身与大众健康）</label><textarea id="bk_mission" rows="2" placeholder="例如：Your Brand, Built at the Source — 赋能全球健身品牌与场馆，以耐用安全的力量器材为世界人民健康与全民健身贡献源头力量"></textarea></div>
-            <div class="field"><label>核心卖点与 AI 撰稿准则</label><textarea id="bk_pos" rows="4"></textarea></div>
-            <div class="field"><label>严禁宣传黑名单（逗号分隔）</label><input type="text" id="bk_excl" /></div>
-            <div class="field"><label>可选尾注（建议留空，严禁填免责声明）</label><input type="text" id="bk_comp" /></div>
+            <div class="field"><label>一句话介绍（中文）</label><input type="text" id="bk_tagline" /></div>
+            <div class="field"><label>品牌使命</label><textarea id="bk_mission" rows="2" placeholder="你希望为哪类买家解决什么问题？"></textarea></div>
+            <div class="field"><label>品牌故事、核心卖点与写作要求</label><textarea id="bk_pos" rows="4"></textarea></div>
+            <div class="field"><label>文案和素材采集要避开的词（用逗号分隔）</label><input type="text" id="bk_excl" />
+              <div id="brandTerms" class="crawl-blacklist-bar"></div>
+            </div>
+            <div class="field"><label>文案尾注（选填，请勿填写免责声明）</label><input type="text" id="bk_comp" /></div>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>VI 配色、Logo 与发布渠道</h2></div>
-            <div class="grid-3">
-              <div class="field"><label>主深色</label><input type="color" id="bk_dark" style="height:38px;padding:2px" /></div>
-              <div class="field"><label>品牌强调色</label><input type="color" id="bk_accent" style="height:38px;padding:2px" /></div>
-              <div class="field"><label>彩带装饰色</label><input type="text" id="bk_ribbon" /></div>
-            </div>
-            <div class="grid-2">
-              <div class="field">
-                <label>纯白 Logo SVG（深色封面与视频）</label>
-                <div id="bkWhitePreview" style="background:#11141c;padding:12px;border-radius:7px;margin-bottom:6px;min-height:46px;display:flex;align-items:center"></div>
-                <textarea id="bk_logo_white" rows="2" placeholder="粘贴 SVG 代码"></textarea>
+          <div>
+            <div class="card">
+              <div class="card-head"><h2>品牌配色与标志</h2></div>
+              <div class="color-deck">
+                <div class="swatch">
+                  <input type="color" id="bk_dark" />
+                  <div><label for="bk_dark">深色背景</label>
+                    <button title="复制色值" onclick="copyRaw(getVal('bk_dark'))" id="hex_dark"></button>
+                  </div>
+                </div>
+                <div class="swatch">
+                  <input type="color" id="bk_accent" />
+                  <div><label for="bk_accent">品牌强调色</label>
+                    <button title="复制色值" onclick="copyRaw(getVal('bk_accent'))" id="hex_accent"></button>
+                  </div>
+                </div>
+                <div class="swatch ribbon-swatch">
+                  <div id="ribbonSwatches"></div>
+                  <label for="bk_ribbon">装饰色</label>
+                  <input type="text" id="bk_ribbon" />
+                </div>
               </div>
-              <div class="field">
-                <label>深色 Logo SVG（白底官网规格卡）</label>
-                <div id="bkDarkPreview" style="background:#f8fafc;border:1px solid var(--border);padding:12px;border-radius:7px;margin-bottom:6px;min-height:46px;display:flex;align-items:center"></div>
-                <textarea id="bk_logo_dark" rows="2" placeholder="粘贴 SVG 代码"></textarea>
+              <div class="grid-2 logo-pair">
+                <div class="field">
+                  <label>深色背景上的标志</label>
+                  <div class="logo-tile">
+                    <div id="bkWhitePreview" class="logo-preview"></div>
+                    <div class="logo-tools">
+                      <code id="svg_white"></code>
+                      <button class="btn btn-xs" onclick="copyRaw(getVal('bk_logo_white'))">复制</button>
+                      <button class="btn btn-xs" aria-controls="bk_logo_white" aria-expanded="false" onclick="toggleLogo(this)">编辑标志</button>
+                    </div>
+                    <textarea hidden id="bk_logo_white" rows="6" placeholder="粘贴 SVG 代码"></textarea>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>浅色背景上的标志</label>
+                  <div class="logo-tile">
+                    <div id="bkDarkPreview" class="logo-preview"></div>
+                    <div class="logo-tools">
+                      <code id="svg_dark"></code>
+                      <button class="btn btn-xs" onclick="copyRaw(getVal('bk_logo_dark'))">复制</button>
+                      <button class="btn btn-xs" aria-controls="bk_logo_dark" aria-expanded="false" onclick="toggleLogo(this)">编辑标志</button>
+                    </div>
+                    <textarea hidden id="bk_logo_dark" rows="6" placeholder="粘贴 SVG 代码"></textarea>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="field">
-              <label>当前品牌启用的自动发布平台</label>
-              <div id="bkPlatformsBox" style="display:flex;flex-wrap:wrap;gap:12px;padding:6px 0"></div>
-            </div>
-            <div class="grid-2">
-              <div class="field"><label>成品输出根目录</label><input type="text" id="bk_out_root" /></div>
-              <div class="field"><label>外部资产库根目录</label><input type="text" id="bk_vault_root" /></div>
+            <div class="card brand-channels">
+              <div class="card-head"><h2>常用发布平台</h2></div>
+              <div id="bkPlatformsBox"></div>
+              <div class="grid-2">
+                <div class="field"><label>成品保存文件夹</label><input type="text" id="bk_out_root" /></div>
+                <div class="field"><label>品牌素材文件夹</label><input type="text" id="bk_vault_root" /></div>
+              </div>
             </div>
           </div>
         </div>
@@ -914,105 +881,115 @@
       <section class="view" id="view-publish">
         <div class="page-header">
           <div>
-            <h1>渠道分发与 AI 自动化</h1>
-            <p class="muted">一键生成免传包公网 HTTPS 直链（直接喂给 GrokBot / Metricool API，全程 0 次登录浏览器）与标准分发 ZIP</p>
+            <h1>内容分发</h1>
+            <p class="muted">复制各平台文案，或把本期图片、视频和文案打包交给运营同事。</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-dark" id="btnGenDirectLinksTop" onclick="activateProjectDirectLinks()">一键生成公网直链（免传包秒发）</button>
-            <button class="btn btn-primary" onclick="triggerExport()">重新打包多平台 ZIP</button>
+            <button class="btn btn-ghost" id="btnGenDirectLinksTop" onclick="document.getElementById('directRelayDeck').scrollIntoView({block: 'center'})">分享设置</button>
+            <button class="btn btn-primary" id="btnExportPackage" onclick="triggerExport()">打包本期内容</button>
           </div>
         </div>
 
-        <!-- ZERO-BROWSER PERMANENT HTTPS CDN DIRECT-LINK RELAY DECK -->
-        <div class="relay-deck" id="directRelayDeck">
+        <div class="launch-matrix glass" id="launchMatrix"></div>
+        <div class="card">
+          <div class="card-head">
+            <h2>本期发布素材</h2>
+            <span class="muted" id="pubCampName">未选择计划</span>
+          </div>
+          <div id="exportResultBox"></div>
+        </div>
+
+        <!-- SHARING -->
+        <div class="relay-deck card" id="directRelayDeck">
           <div class="relay-deck-head">
             <div>
-              <div class="relay-kicker">ZERO-BROWSER PERMANENT HTTPS CDN · METRICOOL API READY</div>
-              <h2 id="relayDeckTitle">免传压缩包 · 永久公网 HTTPS 直链直通车</h2>
-              <p class="relay-sub" id="relayDeckSub">Metricool API 要求媒体必须为公网 HTTPS 直链。点下方一键推送至你的永久 HTTPS CDN（关电脑也不掉线、原生 video/mp4 与 image/jpeg 响应头、零 429 限流），把生成的直链指令直接贴给 DAVID / Parker / Mia / Alex 即可调 API 秒排期，彻底告别登浏览器。</p>
+              <h2 id="relayDeckTitle">公开分享素材</h2>
+              <p class="relay-sub" id="relayDeckSub">生成链接后，任何拿到链接的人都能查看或下载文件。可将链接交给同事或用于 Metricool 排期。</p>
             </div>
             <div class="relay-ctrl-col">
-              <div class="relay-status-pill online" id="relayStatusPill">
+              <div class="relay-status-pill" id="relayStatusPill">
                 <span class="relay-dot" id="relayStatusDot"></span>
-                <span id="relayStatusText">永久 CDN 引擎就绪 · 检测状态中...</span>
+                <span id="relayStatusText">正在检查分享状态…</span>
               </div>
               <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end">
-                <button class="btn btn-primary btn-sm" id="btnStartRelay" onclick="activateProjectDirectLinks()">一键推送本期至公网 CDN 并生成指令</button>
-                <button class="btn btn-sm" id="btnStopRelay" style="display:none;background:rgba(255,255,255,0.12);color:#fff" onclick="stopPublicRelay()">从公网下架本期素材</button>
+                <button class="btn btn-primary btn-sm" id="btnStartRelay" onclick="activateProjectDirectLinks()">生成公开链接</button>
+                <button class="btn btn-sm" id="btnStopRelay" style="display:none" onclick="stopPublicRelay()">停止分享</button>
               </div>
             </div>
           </div>
           <div id="relayLinksOutput" class="relay-output-area" style="display:none"></div>
         </div>
 
-        <div class="card">
-          <div class="card-head">
-            <h2>当前内容计划交付区</h2>
-            <span class="muted" id="pubCampName">未选择</span>
-          </div>
-          <div id="exportResultBox"></div>
-        </div>
-
         <div class="grid-2">
           <div class="card">
             <div class="card-head">
-              <h2>AI 自动化无头接口（OpenAPI）</h2>
-              <button class="btn btn-dark btn-sm" onclick="triggerAutoPipeline()">运行一次自动流水线</button>
+              <h2>自动制作</h2>
+              <button class="btn btn-dark btn-sm" id="btnMakePackage" onclick="triggerAutoPipeline()">开始自动制作</button>
             </div>
-            <p class="muted" style="margin-bottom:10px">外部 AI 代理（GrokBot / n8n / 定时任务）可直接调用以下接口自动出片：</p>
-            <div class="code-box" id="apiDocBox">POST http://127.0.0.1:8765/api/projects
+            <p class="muted" style="margin-bottom:10px">自动准备文案、生成图片和视频，打包后交由你审核。不会自动发帖。</p>
+            <details class="advanced">
+                <summary>高级设置 · 外部工具接入</summary>
+                <p class="muted">OpenAPI 接口列表</p>
+                <div class="code-box" id="apiDocBox">POST http://127.0.0.1:8765/api/projects
 POST http://127.0.0.1:8765/api/projects/{id}/generate_copy
 POST http://127.0.0.1:8765/api/projects/{id}/build_videos_v3
 POST http://127.0.0.1:8765/api/projects/{id}/export</div>
+            <div class="api-actions">
+              <span id="apiCheckStatus" aria-live="polite" class="muted">仅核对接口列表，不会执行制作。</span>
+                  <button class="btn btn-ghost btn-sm" onclick="checkOpenApi(this)">检查接口</button>
+                </div>
+              </details>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <h2>Metricool API 直连通道</h2>
-              <span class="status-tag st-draft">预留就绪</span>
+              <h2>发布工具设置</h2>
+              <span class="status-tag st-draft">可选</span>
             </div>
-            <p class="muted" style="margin-bottom:10px">拿到 Metricool API Token 后填入即可一键直推定时排期发布：</p>
+            <p class="muted" style="margin-bottom:10px">这里仅保存连接信息。请在 Metricool 中安排发布时间。</p>
+              <details class="advanced">
+                <summary>配置 Metricool、群通知与分享域名</summary>
             <div class="grid-2">
-              <div class="field"><label>Metricool API Token</label><input type="password" id="int_mc_token" placeholder="选填" /></div>
-              <div class="field"><label>Metricool Blog ID</label><input type="text" id="int_mc_blog" placeholder="选填" /></div>
+              <div class="field"><label>Metricool 访问密钥（Token）</label><input type="password" id="int_mc_token" placeholder="选填" /></div>
+              <div class="field"><label>Metricool 品牌编号（Blog ID）</label><input type="text" id="int_mc_blog" placeholder="选填" /></div>
             </div>
-            <div class="field"><label>审批通知 Webhook（飞书 / 企业微信 / Telegram）</label><input type="text" id="int_webhook" placeholder="https://..." /></div>
-            <div class="field"><label>可选：自定义永久 CDN 域名（留空默认走你的 GitHub Pages HTTPS CDN；绑自有域名后可填如 https://cdn.genesisbags.com）</label><input type="text" id="int_public_base" placeholder="留空自动使用 https://d77-jpg.github.io/brandflow-media-cdn" /></div>
-            <button class="btn btn-ghost btn-sm" onclick="saveIntegrations()">保存渠道连接配置</button>
+            <div class="field"><label>群通知地址（Webhook，选填）</label><input type="password" id="int_webhook" placeholder="https://..." /></div>
+            <div class="field"><label>素材分享域名（选填）</label><input type="text" id="int_public_base" placeholder="留空使用默认地址" /></div>
+            <button class="btn btn-ghost btn-sm" onclick="saveIntegrations()">保存连接信息</button>
+              </details>
           </div>
         </div>
       </section>
-    </main>
-  </div>
+  </main>
 
   <!-- MODALS -->
   <div class="modal-mask" id="newCampModal">
     <div class="modal-box" style="width:540px">
       <div class="card-head"><h2>新建内容计划</h2><button class="btn btn-ghost btn-sm" onclick="closeModal('newCampModal')">关闭</button></div>
       <div class="grid-2">
-        <div class="field"><label>期号</label><input type="number" id="nc_issue" value="6" min="1" /></div>
+        <div class="field"><label>期号</label><input type="number" id="nc_issue" value="1" min="1" /></div>
         <div class="field"><label>计划发布日期</label><input type="date" id="nc_date" /></div>
       </div>
-      <div class="field"><label>内容主题名称</label><input type="text" id="nc_title" placeholder="例如：竞技缓冲片耐摔实测" /></div>
+      <div class="field"><label>内容主题</label><input type="text" id="nc_title" placeholder="例如：客户定制样品从打样到出货" /></div>
       <div class="grid-2">
         <div class="field"><label>产品线</label><select id="nc_sku"></select></div>
-        <div class="field"><label>内容母版</label><select id="nc_tpl"></select></div>
+        <div class="field"><label>内容模板</label><select id="nc_tpl"></select></div>
       </div>
-      <div class="field"><label>核心卖点简报</label><textarea id="nc_brief" rows="3" placeholder="说明本期要突出的核心工艺、卖点和目标买家..."></textarea></div>
+      <div class="field"><label>写作要点</label><textarea id="nc_brief" rows="3" placeholder="介绍产品卖点、目标买家和希望客户如何联系你"></textarea></div>
       <div style="text-align:right"><button class="btn btn-primary" onclick="submitNewCampaign()">创建并进入工坊</button></div>
     </div>
   </div>
 
   <div class="modal-mask" id="newBrandModal">
     <div class="modal-box" style="width:560px">
-      <div class="card-head"><h2>新建独立品牌空间</h2><button class="btn btn-ghost btn-sm" onclick="closeModal('newBrandModal')">关闭</button></div>
+      <div class="card-head"><h2>新建品牌</h2><button class="btn btn-ghost btn-sm" onclick="closeModal('newBrandModal')">关闭</button></div>
       <div class="grid-2">
         <div class="field"><label>品牌英文名</label><input type="text" id="nb_name" placeholder="例如：APEXGEAR" /></div>
         <div class="field"><label>业务类型</label>
           <select id="nb_model">
-            <option value="B2B_OEM">B2B 外贸制造 / OEM</option>
-            <option value="B2C_DTC">跨境独立站 / DTC</option>
-            <option value="B2B_SERVICE">B2B 行业服务</option>
+            <option value="B2B_OEM">外贸制造与贴牌代工</option>
+            <option value="B2C_DTC">跨境零售与独立站</option>
+            <option value="B2B_SERVICE">企业服务与代理</option>
           </select>
         </div>
         <div class="field"><label>品牌官网</label><input type="text" id="nb_web" placeholder="https://example.com/" /></div>
@@ -1026,7 +1003,7 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
   <div class="modal-mask" id="videoModal">
     <div class="modal-box">
       <div class="card-head">
-        <h2 id="vmTitle">镜头截取器（零商标核验）</h2>
+        <h2 id="vmTitle">截取视频片段</h2>
         <button class="btn btn-ghost btn-sm" onclick="closeModal('videoModal')">关闭</button>
       </div>
       <div class="grid-2" style="align-items:start;margin-bottom:10px">
@@ -1035,7 +1012,7 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
           <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
             <button class="btn btn-green btn-sm" onclick="markPlayerTime('start')">设为起点</button>
             <button class="btn btn-primary btn-sm" onclick="markPlayerTime('end')">设为终点</button>
-            <button class="btn btn-ghost btn-sm" onclick="extractFrameAsCover()">截当前帧做封面</button>
+            <button class="btn btn-ghost btn-sm" onclick="extractFrameAsCover()">用当前画面作封面</button>
           </div>
         </div>
         <div>
@@ -1043,7 +1020,7 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
             <div class="field"><label>起点（秒）</label><input type="number" step="0.1" id="vm_start" value="0.5" /></div>
             <div class="field"><label>终点（秒）</label><input type="number" step="0.1" id="vm_end" value="3.8" /></div>
             <div class="field"><label>成片时长（秒）</label><input type="number" step="0.1" id="vm_dur" value="3.5" /></div>
-            <div class="field"><label>裁切焦点</label>
+            <div class="field"><label>保留画面位置</label>
               <select id="vm_focus">
                 <option value="center">居中主体</option>
                 <option value="left">偏左主体</option>
@@ -1052,16 +1029,16 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
             </div>
           </div>
           <div class="grid-2">
-            <div class="field"><label>画面轻推倍率</label><input type="number" step="0.05" id="vm_zoom" value="1.05" /></div>
+            <div class="field"><label>画面放大倍数</label><input type="number" step="0.05" id="vm_zoom" value="1.05" /></div>
             <div class="field"><label>收藏镜头名称</label><input type="text" id="vm_clip_name" /></div>
           </div>
           <div class="grid-2">
-            <div class="field"><label>左上角工序大词</label><input type="text" id="vm_step_title" /></div>
-            <div class="field"><label>副说明</label><input type="text" id="vm_step_sub" /></div>
+            <div class="field"><label>画面左上角标题</label><input type="text" id="vm_step_title" /></div>
+            <div class="field"><label>补充说明</label><input type="text" id="vm_step_sub" /></div>
           </div>
         </div>
       </div>
-      <div class="muted" style="margin-bottom:4px">缩略时间轴（点击跳至该时刻）：</div>
+      <div class="muted" style="margin-bottom:4px">点击缩略图跳到对应时间</div>
       <div class="filmstrip-grid" id="filmstripGrid"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
         <button class="btn btn-ghost" onclick="addVideoClipToTimeline(false)">仅加入时间轴</button>
@@ -1071,155 +1048,175 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
   </div>
 
   <div class="modal-mask" id="i2iModal">
-    <div class="modal-box" style="width:920px">
+    <div class="modal-box photo-editor" role="dialog" aria-modal="true" aria-labelledby="photoTitle">
       <div class="card-head">
-        <h2>一键全自动 OEM 素材净化（零画笔 · 保留真实相机质感）</h2>
+        <h2 id="photoTitle">编辑图片</h2>
+        <div class="subtabs" role="group" aria-label="编辑方式">
+          <button class="subtab active" data-editor="quick" aria-pressed="true" onclick="switchRetouchTab('quick')">快捷处理</button>
+          <button class="subtab" data-editor="local" id="rtTabLocal" onclick="switchRetouchTab('local')">局部修补</button>
+          <button class="subtab" data-editor="ai" id="rtTabAI" onclick="switchRetouchTab('ai')">AI 重绘</button>
+        </div>
         <button class="btn btn-ghost btn-sm" onclick="closeModal('i2iModal')">关闭</button>
       </div>
 
-      <!-- Primary Zero-Brush 1-Click Automated OEM Workflow -->
-      <div class="grid-2" style="align-items:start;grid-template-columns:0.88fr 1.12fr">
+      <div class="grid-2" id="rtPaneQuick">
         <div>
-          <div style="background:#0f1219;border-radius:10px;overflow:hidden;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;min-height:310px">
-            <img id="autoSrcPreview" style="max-width:100%;max-height:380px;object-fit:contain;display:block" />
+          <div class="rt-source">
+            <img id="autoSrcPreview" alt="待处理的原图" />
           </div>
           <div class="muted" id="i2iSrcName" style="margin-top:8px;word-break:break-all;font-size:12px"></div>
         </div>
         <div>
-          <div class="muted" style="margin-bottom:10px">无需手动涂抹，无需调滑块。选好目标，点一下按钮自动完成去标与实拍净化：</div>
+          <div class="muted" style="margin-bottom:10px">AI 处理完成后可在任务中心查看成图。发布前请确认图片使用授权。</div>
           <div class="auto-goal-list" id="autoGoalList">
             <div class="auto-goal-card active" data-goal="auto_blank_oem" onclick="selectAutoGoal('auto_blank_oem')">
-              <div class="ag-head"><strong>1. 纯净无标 OEM 工厂实拍</strong><span class="ag-badge">默认推荐</span></div>
-              <div class="ag-desc">自动识别并彻底抹除竞品 Logo 与水印，保留重量数字和真实相机颗粒，变成你的源头空白样件图。</div>
+              <div class="ag-head"><strong>去除图片标识</strong><span class="ag-badge">推荐</span></div>
+              <div class="ag-desc">去除画面中的标志或水印，尽量保留产品纹理和规格数字。</div>
             </div>
             <div class="auto-goal-card" data-goal="auto_your_brand" onclick="selectAutoGoal('auto_your_brand')">
-              <div class="ag-head"><strong>2. 客户定制位「YOUR LOGO」示意</strong><span class="ag-badge blue">私标招商</span></div>
-              <div class="ag-desc">自动去他牌标，并在原位置模内嵌入定制占位字，让全球买家一眼看懂“这里印您的品牌”。</div>
+              <div class="ag-head"><strong>展示客户 Logo 定制位置</strong><span class="ag-badge blue">贴牌示意</span></div>
+              <div class="ag-desc">用自定义文字替换原有标识，让买家看到可印制 Logo 的位置。</div>
             </div>
             <div class="auto-goal-card" data-goal="auto_hd_restore" onclick="selectAutoGoal('auto_hd_restore')">
-              <div class="ag-head"><strong>3. 模糊图单反级超清无标复刻</strong><span class="ag-badge dark">修糊专用</span></div>
-              <div class="ag-desc">针对清晰度不够的网图或视频截帧，自动去标并还原单反级真实清晰度（拒绝塑料假 AI 感）。</div>
+              <div class="ag-head"><strong>去除标识并提高清晰度</strong><span class="ag-badge dark">适合模糊图片</span></div>
+              <div class="ag-desc">适合低清图片和视频截图。处理后请核对产品颜色、尺寸和文字。</div>
             </div>
           </div>
 
           <div class="grid-2" style="margin-top:10px">
             <div class="field" style="margin-bottom:0">
-              <label>成图备注名称</label>
-              <input type="text" id="autoLabel" value="纯净无标OEM实拍" />
+              <label>图片名称</label>
+              <input type="text" id="autoLabel" value="去除标志" />
             </div>
             <div class="field" id="autoCustomLogoWrap" style="margin-bottom:0;display:none">
-              <label>定制位文字（默认 YOUR LOGO）</label>
+              <label>示意文字（默认 YOUR LOGO）</label>
               <input type="text" id="autoCustomLogoText" value="YOUR LOGO" />
             </div>
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap">
-            <button class="btn btn-ghost btn-sm" onclick="useRawImageDirectly()">原图无标直接加入</button>
-            <button class="btn btn-primary" onclick="submitAutoPurifySingle()">一键全自动处理并加入本期</button>
+            <button class="btn btn-ghost btn-sm" onclick="useRawImageDirectly()">使用原图</button>
+            <button class="btn btn-primary" onclick="submitAutoPurifySingle()">处理并加入本期</button>
           </div>
         </div>
       </div>
 
-      <!-- Collapsed Expert Drawer (Legacy Brush + Full AI Redraw hidden by default) -->
-      <details class="expert-drawer" id="expertRetouchDrawer" ontoggle="if(this.open && ACTIVE_I2I_SRC) loadRetouchCanvas(fileUrl(ACTIVE_I2I_SRC.abs_path))">
-        <summary>高级选项：专家手动局部涂抹 / 整图 AI 重绘（平时无需点开）</summary>
-        <div class="expert-body">
-          <div class="subtabs" style="margin-bottom:12px">
-            <button class="subtab active" id="rtTabLocal" onclick="switchRetouchTab('local')">手动画笔局部修补</button>
-            <button class="subtab" id="rtTabAI" onclick="switchRetouchTab('ai')">自定义提示词整图重绘</button>
-          </div>
-
-          <div id="rtPaneLocal" class="grid-2" style="align-items:start">
-            <div>
-              <div style="position:relative;background:#11141c;border-radius:8px;overflow:hidden;text-align:center;user-select:none">
-                <canvas id="retouchBaseCanvas" style="max-width:100%;max-height:360px;display:block;margin:0 auto"></canvas>
-                <canvas id="retouchMaskCanvas" style="position:absolute;top:0;left:50%;transform:translateX(-50%);cursor:crosshair"></canvas>
-              </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap">
-                <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px">
-                  涂抹粗细 <input type="range" id="rtBrushSize" min="8" max="70" value="28" style="width:110px" />
-                </label>
-                <div style="display:flex;gap:6px">
-                  <button class="btn btn-ghost btn-sm" onclick="clearRetouchMask()">清空涂抹</button>
-                  <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;cursor:pointer">
-                    <input type="checkbox" id="rtFlipH" /> 水平镜像
-                  </label>
-                </div>
-              </div>
+      <div id="rtPaneLocal" class="grid-2" hidden>
+        <div class="rt-preview">
+          <div class="rt-toolbar">
+            <div class="seg-switch" role="group" aria-label="修补前后对比">
+              <button class="seg-btn" id="rtOriginal" aria-pressed="false">原图</button>
+              <button class="seg-btn active" id="rtPreview" aria-pressed="true">效果预览</button>
             </div>
-            <div>
-              <div class="field"><label>成图备注名称</label><input type="text" id="rtLabel" value="手动精修图" /></div>
-              <div class="field"><label>手动处理模式</label>
-                <select id="rtMode">
-                  <option value="local_erase">纯本地毫秒纹理无痕去标（0 AI）</option>
-                  <option value="documentary_hd">反美化纪实超清复刻</option>
-                  <option value="local_ai_patch">复杂大标局部精修回贴</option>
-                </select>
-              </div>
-              <div class="grid-2">
-                <div class="field"><label>曝光亮度 <span id="lblRtBri">1.00</span></label><input type="range" id="rtBri" min="0.80" max="1.25" step="0.02" value="1.00" oninput="document.getElementById('lblRtBri').textContent=this.value" /></div>
-                <div class="field"><label>画面对比 <span id="lblRtCon">1.06</span></label><input type="range" id="rtCon" min="0.85" max="1.30" step="0.02" value="1.06" oninput="document.getElementById('lblRtCon').textContent=this.value" /></div>
-                <div class="field"><label>自然饱和 <span id="lblRtSat">1.04</span></label><input type="range" id="rtSat" min="0.80" max="1.25" step="0.02" value="1.04" oninput="document.getElementById('lblRtSat').textContent=this.value" /></div>
-                <div class="field"><label>清脆锐度 <span id="lblRtShp">1.12</span></label><input type="range" id="rtShp" min="0.90" max="1.50" step="0.02" value="1.12" oninput="document.getElementById('lblRtShp').textContent=this.value" /></div>
-              </div>
-              <div style="display:flex;justify-content:flex-end;margin-top:8px">
-                <button class="btn btn-dark btn-sm" onclick="submitRealRetouch()">保存手动精修结果</button>
-              </div>
+            <span id="rtStatus" role="status"></span>
+          </div>
+          <div id="rtStage">
+            <div id="rtPicture" hidden>
+              <canvas id="retouchBaseCanvas" aria-label="图片预览"></canvas>
+              <canvas id="retouchMaskCanvas" aria-label="涂抹需要修补的区域"></canvas>
+              <i id="rtCursor" hidden></i>
             </div>
           </div>
-
-          <div id="rtPaneAI" class="grid-2" style="display:none;align-items:start">
-            <div><img id="i2iSrcPreview" style="width:100%;max-height:300px;object-fit:contain;background:#11141c;border-radius:8px" /></div>
-            <div>
-              <div class="field"><label>风格预设（已按当前品牌模式自动切换）</label><select id="i2iPresetSel" onchange="applyI2IPreset()"></select></div>
-              <div class="field"><label>成图名称</label><input type="text" id="i2iLabel" value="OEM定制样件图" /></div>
-              <div class="field"><label>画幅</label>
-                <select id="i2iSize">
-                  <option value="1024x1536">2:3 竖版（1024x1536）</option>
-                  <option value="1024x1024">1:1 方形（1024x1024）</option>
-                  <option value="1536x1024">3:2 横版（1536x1024）</option>
-                </select>
-              </div>
-              <div class="field"><label>提示词</label><textarea id="i2iPrompt" rows="4"></textarea></div>
-              <div style="display:flex;justify-content:flex-end"><button class="btn btn-dark btn-sm" onclick="submitI2ITransform()">运行整图 AI 重绘</button></div>
+          <div class="rt-toolbar">
+            <label>画笔大小 <input type="range" id="rtBrushSize" min="8" max="70" value="28" /><output for="rtBrushSize" id="rtBrushValue">28</output></label>
+            <div class="rt-brush-actions">
+              <button class="btn btn-ghost btn-sm" id="rtUndo" disabled>撤销一笔</button>
+              <button class="btn btn-ghost btn-sm" id="rtClear" disabled>清空涂抹</button>
             </div>
           </div>
         </div>
-      </details>
+        <div class="rt-settings">
+          <div class="field"><label>图片名称</label><input type="text" id="rtLabel" /></div>
+          <div class="field">
+            <label>修补方式</label>
+            <select id="rtMode">
+              <option value="local_erase">本地修补（不使用 AI）</option>
+              <option value="documentary_hd">保留原图质感并增强细节（AI）</option>
+              <option value="local_ai_patch">修补较大或复杂的标识（AI）</option>
+            </select>
+            <p class="muted" id="rtHint"></p>
+          </div>
+          <div class="rt-toolbar">
+            <strong>画面调整</strong>
+            <button class="btn btn-ghost btn-xs" id="rtReset">恢复默认</button>
+          </div>
+          <div class="rt-adjustments">
+            <label>亮度<input type="range" id="rtBri" min="0.80" max="1.25" step="0.01" value="1.00" /><output id="lblRtBri" for="rtBri">1.00</output></label>
+            <label>对比度<input type="range" id="rtCon" min="0.85" max="1.30" step="0.01" value="1.06" /><output id="lblRtCon" for="rtCon">1.06</output></label>
+            <label>饱和度<input type="range" id="rtSat" min="0.80" max="1.25" step="0.01" value="1.04" /><output id="lblRtSat" for="rtSat">1.04</output></label>
+            <label>锐度<input type="range" id="rtShp" min="0.90" max="1.50" step="0.01" value="1.12" /><output id="lblRtShp" for="rtShp">1.12</output></label>
+          </div>
+          <label class="rt-flip">水平镜像 <input type="checkbox" class="toggle" id="rtFlipH" /></label>
+          <div class="rt-save-row">
+            <button class="btn btn-primary" id="rtSave" disabled onclick="submitRealRetouch()">保存修补后的图片</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="rtPaneAI" class="grid-2" hidden>
+        <div>
+          <div class="rt-source"><img id="i2iSrcPreview" alt="重绘参考原图" /></div>
+          <p class="muted rt-ai-note">AI 重绘完成后，可在任务中心查看新图。</p>
+        </div>
+        <div>
+          <div class="field"><label>图片风格</label><select id="i2iPresetSel" onchange="applyI2IPreset()"></select></div>
+          <div class="field"><label>图片名称</label><input type="text" id="i2iLabel" value="OEM定制样件图" /></div>
+          <div class="field"><label>画幅</label>
+            <select id="i2iSize">
+              <option value="1024x1536">2:3 竖版（1024x1536）</option>
+              <option value="1024x1024">1:1 方形（1024x1024）</option>
+              <option value="1536x1024">3:2 横版（1536x1024）</option>
+            </select>
+          </div>
+          <div class="field"><label>描述想要的画面</label><textarea id="i2iPrompt" rows="4"></textarea></div>
+          <div style="display:flex;justify-content:flex-end"><button class="btn btn-dark btn-sm" onclick="submitI2ITransform()">用 AI 重新生成图片</button></div>
+        </div>
+      </div>
     </div>
   </div>
 
+  <dialog class="photo-result glass" id="photoResult" aria-label="查看成图">
+    <div class="card-head">
+      <h2>已保存的图片</h2>
+      <button class="btn btn-ghost btn-sm" onclick="byId('photoResult').close()">关闭</button>
+    </div>
+    <img alt="处理后的图片" />
+  </dialog>
+
   <div class="modal-mask" id="settingsModal">
     <div class="modal-box" style="width:600px">
-      <div class="card-head"><h2>系统与 AI 模型设置</h2><button class="btn btn-ghost btn-sm" onclick="closeModal('settingsModal')">关闭</button></div>
-      <div class="field"><label>AI 文案接口地址（DeepSeek / OpenAI 兼容）</label><input type="text" id="cfg_ds_url" /></div>
-      <div class="grid-2">
-        <div class="field"><label>文案接口密钥</label><input type="password" id="cfg_ds_key" /></div>
-        <div class="field"><label>默认文案模型</label>
+      <div class="card-head"><h2>系统设置</h2><button class="btn btn-ghost btn-sm" onclick="closeModal('settingsModal')">关闭</button></div>
+      <div class="field"><label>默认文案模型</label>
           <select id="cfg_ds_model">
             <option value="deepseek-flash">deepseek-flash（极速推荐）</option>
             <option value="deepseek-v4-pro">deepseek-v4-pro（深度创作）</option>
           </select>
         </div>
-      </div>
-      <div class="field"><label>AI 图像接口地址</label><input type="text" id="cfg_img_url" /></div>
+        <div class="field"><label>剪映草稿文件夹</label><input type="text" id="cfg_jy_root" /></div>
+        <details class="advanced">
+          <summary>AI 服务地址、密钥与图片模型</summary>
+          <div class="field"><label>文案服务地址（兼容 DeepSeek 或 OpenAI）</label><input type="text" id="cfg_ds_url" /></div>
+          <div class="field"><label>文案服务密钥</label><input type="password" id="cfg_ds_key" /></div>
+      <div class="field"><label>图片服务地址</label><input type="text" id="cfg_img_url" /></div>
       <div class="grid-2">
-        <div class="field"><label>图像接口密钥</label><input type="password" id="cfg_img_key" /></div>
-        <div class="field"><label>图像模型名称</label><input type="text" id="cfg_img_model" /></div>
+        <div class="field"><label>图片服务密钥</label><input type="password" id="cfg_img_key" /></div>
+        <div class="field"><label>图片模型名称</label><input type="text" id="cfg_img_model" /></div>
       </div>
-      <div class="field"><label>剪映草稿存储目录</label><input type="text" id="cfg_jy_root" /></div>
+      </details>
       <div style="text-align:right;margin-top:10px"><button class="btn btn-primary" onclick="saveSettings()">保存系统设置</button></div>
     </div>
   </div>
 
   <div class="drawer-mask" id="taskDrawer" onclick="if(event.target===this)closeTaskDrawer()">
     <div class="drawer-box">
-      <div class="card-head"><h2>后台任务中心</h2><button class="btn btn-ghost btn-sm" onclick="closeTaskDrawer()">关闭</button></div>
-      <div id="taskListContainer" class="muted">暂无后台任务</div>
+      <div class="card-head"><h2>任务中心</h2><button class="btn btn-ghost btn-sm" onclick="closeTaskDrawer()">关闭</button></div>
+      <div id="taskListContainer" class="muted">暂无任务</div>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
-  <script src="/static/app.js"></script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v=studio7"></script>
+  <script src="/static/workspace.js?v=studio7"></script>
+  <script src="/static/retouch.js?v=studio6"></script>
 </body>
 </html>

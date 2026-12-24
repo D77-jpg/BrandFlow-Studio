@@ -183,10 +183,14 @@ def query_vault(
         if scope_l == "vault" and it.get("is_upload"):
             continue
         if sku_u and sku_u != "ALL":
+            # The live collection queue requests the exact directory, but the
+            # product filter must include both uploads and collected files.
+            code = it["sku_code"].upper()
+            product = code.removeprefix("CRAWLED_") if it.get("is_upload") else code
             if sku_u == "TR-MFG":
-                if not (it["sku_code"].startswith("TR") or "00_B2B_Trust_Refs" in it["rel_path"]):
+                if not (product.startswith("TR") or "00_B2B_Trust_Refs" in it["rel_path"]):
                     continue
-            elif it["sku_code"].upper() != sku_u:
+            elif sku_u not in (code, product):
                 continue
         if mtype_l and mtype_l != "all" and it["media_type"] != mtype_l:
             continue
