@@ -266,19 +266,69 @@ def ensure_default_ironhue_brand() -> Dict[str, Any]:
     return brand
 
 
+def _extract_brand_mark_svg(brand: Dict[str, Any]) -> str:
+    """Extract a clean square-friendly official website logo mark SVG from the brand's own Theme SVGs."""
+    th = brand.get("theme") or {}
+    explicit = (th.get("logo_mark_svg") or "").strip()
+    if explicit:
+        return explicit
+
+    vert = (th.get("logo_vertical_white_svg") or "").strip()
+    dark = (th.get("logo_dark_svg") or "").strip()
+    white = (th.get("logo_white_svg") or "").strip()
+
+    # Case 1: Vertical lockup has an embedded standalone icon <image> + separate <text> (e.g. Genesis official golden G mark)
+    if vert and "<image" in vert and "<text" in vert:
+        m = re.search(r'<image\b[^>]*href="([^"]+)"[^>]*/?>', vert)
+        if m:
+            href = m.group(1)
+            return (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                f'<image x="6" y="6" width="88" height="88" preserveAspectRatio="xMidYMid meet" href="{href}"/>'
+                '</svg>'
+            )
+
+    # Case 2: Horizontal dark logo has an embedded standalone left icon <image> + separate <text> (e.g. Velaturo official painter mark)
+    if dark and "<image" in dark and "<text" in dark:
+        m = re.search(r'<image\b[^>]*href="([^"]+)"[^>]*/?>', dark)
+        if m:
+            href = m.group(1)
+            return (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+                f'<image x="4" y="8" width="92" height="84" preserveAspectRatio="xMidYMid meet" href="{href}"/>'
+                '</svg>'
+            )
+
+    # Case 3: Pure vector horizontal logo whose first top-level <g> is the standalone left symbol (e.g. IRONHUE barbell plate ring)
+    if dark and "<image" not in dark and 'translate(76.5 50)' in dark:
+        m = re.search(r'(<g transform="translate\(76\.5 50\)[^"]*">.*?</g></g>)', dark, re.S)
+        if m:
+            return (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -22 177 144">'
+                f'{m.group(1)}'
+                '</svg>'
+            )
+
+    # Fallback: use official dark SVG (or white SVG) directly so any future brand always renders its real website logo
+    return dark or white
+
+
 def list_brands() -> List[Dict[str, Any]]:
     ensure_default_ironhue_brand()
     out = []
     for f in sorted(BRANDS_DIR.glob("*.json")):
         try:
             b = json.loads(f.read_text(encoding="utf-8"))
+            th = b.get("theme") or {}
             out.append({
                 "id": b["id"],
                 "name": b["name"],
                 "tagline": b.get("tagline", ""),
                 "business_model": b.get("business_model", "B2B_OEM"),
                 "website": b.get("website", ""),
-                "accent_color": b.get("theme", {}).get("accent_color", "#C8102E"),
+                "accent_color": th.get("accent_color", "#C8102E"),
+                "primary_dark": th.get("primary_dark", "#17191D"),
+                "logo_mark_svg": _extract_brand_mark_svg(b),
                 "active_platforms": b.get("active_platforms", []),
                 "product_lines_count": len(b.get("product_lines", [])),
             })
@@ -598,13 +648,25 @@ def _project_summaries(brand_id: Optional[str]) -> List[Dict[str, Any]]:
                 continue
             vp = data.get("visual_picks") or {}
             vmap = (data.get("outputs") or {}).get("visuals_map") or {}
-            cover_thumb = (
-                vmap.get("cover_9x16")
-                or vmap.get("post_4x5")
-                or vp.get("cover_bg")
-                or vp.get("post45_bg")
-                or ((data.get("i2i_images") or [{}])[0].get("abs_path") if data.get("i2i_images") else "")
+            i2i_list = data.get("i2i_images") or []
+            clean_i2i = next(
+                (x.get("abs_path") for x in i2i_list if x.get("abs_path") and x.get("mode") == "gallery_carousel_slide" and Path(x["abs_path"]).is_file()),
+                "",
+            ) or next(
+                (x.get("abs_path") for x in i2i_list if x.get("abs_path") and Path(x["abs_path"]).is_file()),
+                "",
             )
+            # Prefer clean text-free photography for gallery cards & week schedule thumbnails
+            # so landscape cards never crop text-heavy 9:16 posters mid-headline.
+            candidates = [
+                vp.get("cover_bg"),
+                vp.get("post45_bg"),
+                clean_i2i,
+                vp.get("pin_bg"),
+                vmap.get("post_4x5"),
+                vmap.get("cover_9x16"),
+            ]
+            cover_thumb = next((p for p in candidates if p and Path(p).is_file()), "") or next((p for p in candidates if p), "")
             items.append({
                 "id": data["id"],
                 "brand_id": data["brand_id"],

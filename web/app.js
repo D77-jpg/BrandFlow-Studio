@@ -174,7 +174,12 @@ async function api(url, opts = {}) {
 
 function fileUrl(p) { return p ? `/api/file?path=${encodeURIComponent(p)}&t=${Date.now()}` : ''; }
 function thumbUrl(p) { return p ? `/api/vault/thumb?path=${encodeURIComponent(p)}` : ''; }
-function setVal(id, v) { const el = document.getElementById(id); if (el) el.value = v ?? ''; }
+function setVal(id, v) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = v ?? '';
+  if (el.tagName === 'TEXTAREA' && typeof autoSizeTextarea === 'function') autoSizeTextarea(el);
+}
 function getVal(id) { const el = document.getElementById(id); return el ? el.value : ''; }
 function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 
@@ -275,6 +280,7 @@ function switchView(viewId) {
   if (viewId === 'assets') { renderVerifiedClipsUI(); updateBatchBar(); }
   else { document.getElementById('vaultBatchBar')?.classList.remove('show'); }
   if (viewId === 'crawler') { loadCrawlerMeta(!!CRAWL_META); updateCrawlerTargetLabel(); }
+  if (typeof autoSizeAllTextareas === 'function') autoSizeAllTextareas(byId(`view-${viewId}`) || document);
 }
 
 function switchStudioTab(sub) {
@@ -286,6 +292,7 @@ function switchStudioTab(sub) {
   if (sub === 'video') { renderTimeline(); renderVerifiedClipsUI(); }
   if (sub === 'qc') renderQCWall();
   updateStepperProgress();
+  if (typeof autoSizeAllTextareas === 'function') autoSizeAllTextareas(byId(`sub-${sub}`) || document);
 }
 
 function switchAssetTab(asub) {
@@ -944,6 +951,7 @@ function renderComposerUI() {
 
   updateComposerMetricsAndPhone();
   renderComplianceRadar();
+  if (typeof autoSizeAllTextareas === 'function') autoSizeAllTextareas(byId('composerSinglePane'));
   requestAnimationFrame(fitDeviceToViewport);
 }
 
@@ -965,6 +973,7 @@ function onComposerInput() {
   updateStepperProgress();
   updateComposerMetricsAndPhone();
   renderComplianceRadar();
+  if (typeof autoSizeAllTextareas === 'function') autoSizeAllTextareas(byId('composerSinglePane'));
   requestAnimationFrame(fitDeviceToViewport);
 }
 

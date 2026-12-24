@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BrandFlow · 外贸社媒助手</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111318'/%3E%3Ctext x='16' y='23' text-anchor='middle' fill='%23fff' font-family='Arial Black,sans-serif' font-size='20' font-weight='900'%3EB%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/styles.css?v=studio6" />
+  <link rel="stylesheet" href="/static/styles.css?v=studio8" />
 </head>
 <body>
   <header class="topbar glass">
@@ -257,15 +257,18 @@
                       <input type="text" id="compActiveTitle" class="clean-title-input" oninput="onComposerInput()" />
                     </div>
 
-                    <div class="field" style="margin-bottom:0">
-                      <label id="compBodyLabel" style="margin-bottom:2px">发布正文</label>
-                      <textarea id="compActiveBody" class="clean-editor" oninput="onComposerInput()" placeholder="输入要发布的内容，或用 AI 生成初稿"></textarea>
+                    <div class="field editor-doc-field" style="margin-bottom:0">
+                      <div class="field-tools">
+                        <label id="compBodyLabel" style="margin-bottom:0">发布正文</label>
+                        <button type="button" class="btn btn-ghost btn-xs" id="btnToggleBodyCompact" onclick="toggleEditorCompact()">紧凑视图</button>
+                      </div>
+                      <textarea id="compActiveBody" class="clean-editor auto-grow" oninput="onComposerInput()" placeholder="输入要发布的内容，或用 AI 生成初稿"></textarea>
                     </div>
 
-                    <div class="field" id="compExtraWrap" style="display:none;margin-top:10px;margin-bottom:0">
+                    <div class="field comment-doc-field" id="compExtraWrap" style="display:none;margin-top:12px;margin-bottom:0">
                       <div class="field-tools"><label id="compExtraLabel">首条评论</label>
                         <button class="btn btn-ghost btn-xs" onclick="copyActivePlatformText('extra')">复制评论</button></div>
-                      <textarea id="compActiveExtra" rows="2" class="clean-title-input" style="font-weight:500 !important;font-size:12.5px !important;min-height:54px" oninput="onComposerInput()"></textarea>
+                      <textarea id="compActiveExtra" rows="2" class="clean-title-input comment-editor auto-grow" oninput="onComposerInput()"></textarea>
                     </div>
 
                     <div class="editor-meta-bar">
@@ -404,7 +407,7 @@
               </div>
             </div>
 
-            <div class="canvas-stage-card">
+            <div class="canvas-stage-card glass">
               <div class="canvas-toolbar">
                 <div class="slot-pills">
                   <button class="slot-pill active" data-slot="cover_9x16" onclick="selectPreviewSlot('cover_9x16')">9:16 封面</button>
@@ -414,20 +417,26 @@
                 </div>
                 <span class="darkroom-spec-badge" id="darkroomSpecBadge">1080×1920 · 9:16</span>
               </div>
-              <div style="display:flex;gap:14px;margin-bottom:10px;font-size:12px;color:#cfd6e2">
-                <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
-                  <input type="checkbox" id="chkIgGrid" checked onchange="toggleLiveGuides()" /> Instagram 主页裁剪范围
-                </label>
-                <label style="display:flex;align-items:center;gap:5px;cursor:pointer">
-                  <input type="checkbox" id="chkSafeBot" checked onchange="toggleLiveGuides()" /> 底部留白提示
-                </label>
+              <div class="canvas-stage-body">
+                <div class="canvas-viewport" id="liveViewport">
+                  <iframe id="liveCanvasFrame" sandbox="allow-same-origin"></iframe>
+                  <div class="guide-ig on" id="liveIgGuide"></div>
+                  <div class="guide-safe on" id="liveSafeGuide">底部 24% 建议留空</div>
+                </div>
               </div>
-              <div class="canvas-viewport" id="liveViewport">
-                <iframe id="liveCanvasFrame" sandbox="allow-same-origin"></iframe>
-                <div class="guide-ig on" id="liveIgGuide"></div>
-                <div class="guide-safe on" id="liveSafeGuide">底部 24% 建议留空</div>
+              <div class="canvas-footer">
+                <div class="canvas-guides">
+                  <label class="canvas-toggle-lbl" title="显示 Instagram 主页 1:1 裁剪安全范围">
+                    <input type="checkbox" id="chkIgGrid" class="toggle" checked onchange="toggleLiveGuides()" />
+                    <span>IG 主页裁剪框</span>
+                  </label>
+                  <label class="canvas-toggle-lbl" title="显示底部 24% 平台互动 UI 建议留空区域">
+                    <input type="checkbox" id="chkSafeBot" class="toggle" checked onchange="toggleLiveGuides()" />
+                    <span>底部安全区</span>
+                  </label>
+                </div>
+                <span class="canvas-hint">修改文字或位置后自动更新</span>
               </div>
-              <div style="text-align:center;margin-top:8px;font-size:11.5px;color:#94a3b8">修改文字或位置后，预览会自动更新</div>
             </div>
           </div>
         </div>
@@ -1215,8 +1224,8 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=studio7"></script>
-  <script src="/static/workspace.js?v=studio7"></script>
+  <script src="/static/app.js?v=studio8"></script>
+  <script src="/static/workspace.js?v=studio8"></script>
   <script src="/static/retouch.js?v=studio6"></script>
 </body>
 </html>

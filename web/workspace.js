@@ -5,10 +5,35 @@ const byId = id => document.getElementById(id);
 const brandTrigger = byId('brandSelect');
 const brandMenu = byId('brandMenu');
 
+function brandMarkHtml(brand) {
+  const svg = (brand?.logo_mark_svg || '').trim();
+  if (svg && svg.includes('<svg')) {
+    const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return `<span class="brand-initial has-logo" aria-hidden="true"><img src="${src}" alt="" /></span>`;
+  }
+  const initial = Array.from((brand?.name || '').trim())[0] || '';
+  return `<span class="brand-initial" aria-hidden="true">${escapeHtml(initial.toUpperCase())}</span>`;
+}
+
 function renderBrandMenu(brands, active) {
   brandTrigger.value = active.id;
   brandTrigger.setAttribute('aria-label', '切换品牌，当前为 ' + active.name);
   byId('activeBrandName').textContent = active.name;
+
+  // Render active brand's official logo mark inside the topbar brand trigger
+  const activeSummary = brands.find(b => b.id === active.id) || active;
+  const dot = byId('brandDot');
+  if (dot) {
+    const svg = (activeSummary?.logo_mark_svg || '').trim();
+    if (svg && svg.includes('<svg')) {
+      dot.className = 'brand-trigger-logo';
+      dot.innerHTML = `<img src="${'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)}" alt="" />`;
+    } else {
+      dot.className = '';
+      dot.textContent = '';
+    }
+  }
+
   byId('brandOptions').replaceChildren(...brands.map(brand => {
     const item = document.createElement('button');
     item.type = 'button';
@@ -18,9 +43,8 @@ function renderBrandMenu(brands, active) {
     item.setAttribute('aria-checked', String(brand.id === active.id));
     item.style.setProperty('--swatch', CSS.supports('color', brand.accent_color) ? brand.accent_color : 'var(--dark)');
     const domain = (brand.website || '').trim().replace(/^https?:\/\/(?:www\.)?/i, '').split(/[/?#]/)[0];
-    const initial = Array.from(brand.name.trim())[0] || '';
     item.innerHTML = `
-      <span class="brand-initial" aria-hidden="true">${escapeHtml(initial.toUpperCase())}</span>
+      ${brandMarkHtml(brand)}
       <span class="brand-info">${escapeHtml(brand.name)}${domain ? `<small>${escapeHtml(domain)}</small>` : ''}</span>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5"/></svg>`;
     item.onclick = () => switchBrand(brand.id);
@@ -234,7 +258,7 @@ function renderProjectViews() {
   byId('ovModeGallery').innerHTML = visibleProjects().map(p => `
     <button class="gallery-item" data-project="${escapeHtml(p.id)}">
       <span class="artwork">
-        ${p.cover_thumb ? `<img src="/api/file?path=${encodeURIComponent(p.cover_thumb)}" loading="lazy" alt="">` : escapeHtml(p.sku_code)}
+        ${p.cover_thumb ? `<img src="${thumbUrl(p.cover_thumb)}" loading="lazy" alt="">` : escapeHtml(p.sku_code)}
         ${stageTag(p)}
       </span>
       <strong>${escapeHtml(p.title_cn || p.sku_code)}</strong>
@@ -311,21 +335,27 @@ function renderFocus() {
     return;
   }
   const summary = PROJECTS.find(item => item.id === p.id);
-  const poster = p.visual_picks?.cover_bg || summary?.cover_thumb;
+  const poster = p.visual_picks?.cover_bg || p.visual_picks?.post45_bg || summary?.cover_thumb;
   const video = p.outputs?.video_report?.main_9x16?.file || p.timeline_clips?.find(c => c.type === 'video')?.abs_path;
   card.innerHTML = `
     ${poster ? `<img class="hero-photo" src="${fileUrl(poster)}" alt="">` : ''}
     ${video ? `<video id="focusVideo" preload="metadata" playsinline muted src="${fileUrl(video)}"></video>` : ''}
     <div class="hero-badges">${stageTag(p)}${platformIcons(true)}</div>
     <div class="hero-plate">
-      <h1>${escapeHtml(p.title_cn || p.sku_code)}</h1>
-      <p>${escapeHtml([ACTIVE_BRAND.name, p.sku_cn || p.sku_code, p.scheduled_date || '待排期'].join(' · '))}</p>
-      <div class="hero-actions">
-        ${video ? `<button id="focusPlay" aria-label="播放" class="tool">▶</button>
-          <input type="range" id="focusSeek" aria-label="视频进度" min="0" max="100" step=".1" value="0">
-          <span id="focusTime"></span>` : ''}
-        <button class="btn" onclick="switchView('studio')">进入工坊　→</button>
+      <div class="hero-header">
+        <div class="hero-copy">
+          <h1>${escapeHtml(p.title_cn || p.sku_code)}</h1>
+          <p>${escapeHtml([ACTIVE_BRAND.name, p.sku_cn || p.sku_code, p.scheduled_date || '待排期'].join(' · '))}</p>
+        </div>
+        <button class="btn hero-enter-btn" onclick="switchView('studio')">进入工坊<span aria-hidden="true">→</span></button>
       </div>
+      ${video ? `
+        <div class="hero-actions hero-scrubber">
+          <button id="focusPlay" aria-label="播放" class="hero-play-btn">▶</button>
+          <input type="range" id="focusSeek" aria-label="视频进度" min="0" max="100" step=".1" value="0">
+          <span id="focusTime">0:00</span>
+          <button class="btn hero-mini-enter" onclick="switchView('studio')">进入工坊 →</button>
+        </div>` : ''}
     </div>`;
   if (!video) return;
   const player = byId('focusVideo');
@@ -502,3 +532,41 @@ function failCrawlPreview(queue, error) {
   renderAssetRadar();
   byId('crawlerResultSummary').textContent = '采集未完成。' + friendlyError(error);
 }
+
+// Auto-growing seamless textareas across all views (replaces cramped scrollbars & native resize handles)
+let editorCompactMode = false;
+function autoSizeTextarea(el) {
+  if (!el || el.tagName !== 'TEXTAREA') return;
+  if (el.hidden || el.offsetParent === null) return;
+  if (el.id === 'compActiveBody' && editorCompactMode) {
+    el.style.height = '172px';
+    el.style.overflowY = 'auto';
+    return;
+  }
+  const maxH = el.id === 'compActiveBody' ? 460
+    : (el.id === 'bk_pos' ? 420 : (el.id === 'compActiveExtra' ? 180 : 280));
+  const minH = el.id === 'compActiveBody' ? 148
+    : (el.id === 'compActiveExtra' ? 60 : (el.id === 'bk_pos' ? 120 : 60));
+  el.style.height = 'auto';
+  const next = Math.max(minH, Math.min(maxH, el.scrollHeight + 8));
+  el.style.height = next + 'px';
+  el.style.overflowY = el.scrollHeight + 8 > maxH ? 'auto' : 'hidden';
+}
+
+function autoSizeAllTextareas(root = document) {
+  requestAnimationFrame(() => {
+    root.querySelectorAll('textarea').forEach(el => autoSizeTextarea(el));
+  });
+}
+
+function toggleEditorCompact() {
+  editorCompactMode = !editorCompactMode;
+  const btn = byId('btnToggleBodyCompact');
+  if (btn) btn.textContent = editorCompactMode ? '展开全文' : '紧凑视图';
+  autoSizeTextarea(byId('compActiveBody'));
+}
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.tagName === 'TEXTAREA') autoSizeTextarea(e.target);
+});
+window.addEventListener('resize', () => autoSizeAllTextareas());

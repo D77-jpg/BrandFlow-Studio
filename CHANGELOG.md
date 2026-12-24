@@ -2,6 +2,14 @@
 
 All notable changes to **BrandFlow Studio** are documented in this file.
 
+## [3.1.1] — 2026-12-24
+### Improved
+- **Official Brand Marks in Switcher (`app/settings.py`, `web/workspace.js`, `web/styles.css`)**: Dynamically extracts each brand's official logo mark from its Brand Kit SVG (`logo_mark_svg`) and renders it inside both the topbar brand trigger and dropdown menu instead of fallback single-letter badges.
+- **Clean Photography Gallery Covers (`app/settings.py`, `web/workspace.js`)**: Prioritizes clean, text-free campaign photography (`visual_picks` / `i2i_images`) for Overview gallery cards and weekly schedule thumbnails so exported poster headlines never collide with card badges or get cropped mid-line.
+- **Refined Overview Hero Bar (`web/workspace.js`, `web/styles.css`)**: Replaced the heavy boxed Hero overlay with a borderless gradient scrim, top-right pill entry CTA, and floating frosted playback scrubber pill with generous monospace time spacing.
+- **Light Liquid-Glass Canvas Stage (`web/index.html`, `web/styles.css`)**: Redesigned Step 2 ("Covers & Visuals") right preview stage to match Step 1's luminous liquid-glass aesthetic, pill aspect tabs, and iOS-style safe-zone toggle switches.
+- **Auto-Growing Document Textareas (`web/workspace.js`, `web/app.js`, `web/index.html`, `web/styles.css`)**: Replaced cramped fixed-height multi-line textareas and native resize handles across Studio, Brand Kit, and modals with auto-expanding document fields, a one-click compact toggle for long captions, and distinct left-accent First Comment cards.
+
 ## [3.1.0] — 2026-12-24
 ### Added
 - **Concurrency & Persistence Hardening (`app/settings.py`, `app/main.py`)**: Added `PROJECT_LOCK` (`RLock`), atomic temp-file writes, `revision` optimistic locking with `If-Match` (`HTTP 412` on stale updates), field-preserving background task merges, `.part` atomic streaming uploads with UUID collision prevention, and `.initialized` workspace seeding sentinel.
