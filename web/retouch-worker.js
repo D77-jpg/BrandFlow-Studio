@@ -5,7 +5,7 @@ const luma = (r,g,b) => (19595 * r + 38470 * g + 7471 * b + 32768) >> 16;
 
 // Follow the save pipeline in photo_retouch._apply_photo_grade. Pillow uses the
 // mean luminance of the brightened image as the contrast pivot, unlike CSS.
-function grade(src, {brightness, contrast, saturation, sharpness}) {
+function grade(src, {brightness, contrast, saturation, sharpness, warmth = 0}) {
   const lut = new Uint8Array(256);
   for (let i = 0; i < 256; i++) lut[i] = clip(i * brightness);
   let sum = 0;
@@ -14,12 +14,22 @@ function grade(src, {brightness, contrast, saturation, sharpness}) {
   }
   const mean = Math.round(sum / (width * height));
   for (let i = 0; i < 256; i++) lut[i] = clip(mean + (lut[i] - mean) * contrast);
+  const hasWarmth = Math.abs(warmth) > 0.005;
+  const rShift = warmth * 22.0;
+  const bShift = -warmth * 18.0;
   for (let i = 0; i < src.length; i += 4) {
     const r = lut[src[i]], g = lut[src[i+1]], b = lut[src[i+2]];
     const gray = luma(r,g,b);
-    toned[i] = clip(gray + (r - gray) * saturation);
-    toned[i+1] = clip(gray + (g - gray) * saturation);
-    toned[i+2] = clip(gray + (b - gray) * saturation);
+    let tr = clip(gray + (r - gray) * saturation);
+    const tg = clip(gray + (g - gray) * saturation);
+    let tb = clip(gray + (b - gray) * saturation);
+    if (hasWarmth) {
+      tr = clip(tr + rShift);
+      tb = clip(tb + bShift);
+    }
+    toned[i] = tr;
+    toned[i+1] = tg;
+    toned[i+2] = tb;
     toned[i+3] = 255;
   }
   const result = new Uint8ClampedArray(toned);

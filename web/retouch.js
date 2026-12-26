@@ -5,10 +5,50 @@ const retouch = (() => {
   const brush = canvas.getContext('2d', {willReadFrequently:true});
   const display = base.getContext('2d');
   const cursor = byId('rtCursor');
-  const controls = {brightness:'rtBri', contrast:'rtCon', saturation:'rtSat', sharpness:'rtShp'};
+  const controls = {brightness:'rtBri', contrast:'rtCon', saturation:'rtSat', warmth:'rtWarmth', sharpness:'rtShp'};
+  const DEFAULT_GRADE_PRESETS = [
+    { id: 'original',         name: '原图自然',   brightness: 1.00, contrast: 1.04, saturation: 1.02, warmth: 0.00,  sharpness: 1.08 },
+    { id: 'warm_ivory',       name: '暖象牙静奢', brightness: 1.03, contrast: 1.06, saturation: 0.76, warmth: 0.38,  sharpness: 1.10 },
+    { id: 'editorial_bw',     name: '杂志黑白',   brightness: 1.02, contrast: 1.18, saturation: 0.00, warmth: 0.00,  sharpness: 1.16 },
+    { id: 'gallery_daylight', name: '画廊自然光', brightness: 1.04, contrast: 1.05, saturation: 0.92, warmth: 0.14,  sharpness: 1.12 },
+    { id: 'soft_film',        name: '柔和胶片',   brightness: 1.01, contrast: 1.08, saturation: 0.84, warmth: 0.22,  sharpness: 1.06 },
+    { id: 'matte_steel',      name: '暗钢工业',   brightness: 0.97, contrast: 1.16, saturation: 0.78, warmth: -0.22, sharpness: 1.18 },
+  ];
   const strokes = [];
   let worker, source, preview, pointer, originalView, revision, frame, busy, pending, maskChanged;
+  let activePreset = '';
   const settings = () => Object.fromEntries(Object.entries(controls).map(([key,id]) => [key, byId(id).valueAsNumber]));
+
+  function getGradePresetsList() {
+    const raw = (typeof META !== 'undefined' && META?.grade_presets) || DEFAULT_GRADE_PRESETS;
+    if (Array.isArray(raw)) return raw;
+    return Object.entries(raw).map(([id, p]) => ({ id, ...p }));
+  }
+
+  function renderPresetChips() {
+    const bar = byId('rtPresetBar');
+    if (!bar) return;
+    const presets = getGradePresetsList();
+    bar.innerHTML = presets.map(p =>
+      `<button type="button" class="rt-preset-chip ${activePreset === p.id ? 'active' : ''}" data-gpreset="${escapeHtml(p.id)}" title="${escapeHtml(p.desc || '')}">${escapeHtml(p.name || p.id)}</button>`
+    ).join('');
+    bar.querySelectorAll('[data-gpreset]').forEach(btn => {
+      btn.onclick = () => applyPreset(btn.dataset.gpreset);
+    });
+  }
+
+  function applyPreset(presetId) {
+    const p = getGradePresetsList().find(x => x.id === presetId);
+    if (!p) return;
+    activePreset = presetId;
+    for (const [key, id] of Object.entries(controls)) {
+      if (p[key] !== undefined && byId(id)) byId(id).value = p[key];
+    }
+    renderPresetChips();
+    updateLabels();
+    show(false);
+    schedule();
+  }
 
   function dispose() {
     worker?.terminate();
@@ -77,8 +117,10 @@ const retouch = (() => {
   }
 
   function resetGrade() {
+    activePreset = '';
     for (const id of Object.values(controls)) byId(id).value = byId(id).defaultValue;
     byId('rtFlipH').checked = false;
+    renderPresetChips();
     updateLabels();
     show(false);
     schedule();
@@ -96,7 +138,7 @@ const retouch = (() => {
     setVal('rtBrushSize', byId('rtBrushSize').defaultValue);
     resetGrade();
     const img = byId('autoSrcPreview');
-    const session = worker = new Worker('/static/retouch-worker.js?v=studio6');
+    const session = worker = new Worker('/static/retouch-worker.js?v=studio9');
     session.onerror = () => { if (session === worker) fail(); };
     session.onmessage = ({data}) => {
       if (session !== worker) return;
@@ -192,7 +234,7 @@ const retouch = (() => {
   byId('rtMode').onchange = () => { updateLabels(); show(false); };
   byId('rtBrushSize').oninput = () => { updateLabels(); show(false); };
   for (const id of Object.values(controls)) {
-    byId(id).oninput = () => { updateLabels(); schedule(); };
+    byId(id).oninput = () => { activePreset = ''; renderPresetChips(); updateLabels(); schedule(); };
   }
 
   function values() {
@@ -203,7 +245,7 @@ const retouch = (() => {
       mask_data_url: strokes.length ? canvas.toDataURL('image/png') : '',
     };
   }
-  return { start, dispose, values };
+  return { start, dispose, values, applyPreset };
 })();
 
 function retouchResultLinks(job) {

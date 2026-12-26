@@ -268,7 +268,9 @@ def _synthesize_job_from_project(
 
     main_video = mp4s[0] if mp4s else ""
     vertical = next((k for k in covers if "9x16" in k.lower() or "1080x1920" in k.lower()), None)
+    ig_clean_cover = next((k for k in covers if "ig_clean" in k.lower() and ("9x16" in k.lower() or "1080x1920" in k.lower())), None)
     cover_img = vertical or (covers[0] if covers else (slides[0] if slides else ""))
+    ig_cover_img = ig_clean_cover or cover_img
     pin_img = pins[0] if pins else cover_img
     post_img = next((k for k in sorted(file_map) if "post_4x5" in k.lower()), cover_img)
 
@@ -287,7 +289,7 @@ def _synthesize_job_from_project(
             "instagram": {
                 "format": "reel_or_carousel",
                 "video": main_video,
-                "cover": cover_img,
+                "cover": ig_cover_img,
                 "carousel_slides": slides,
                 "caption": c.get("ig_caption", ""),
                 "first_comment": c.get("ig_first_comment", ""),

@@ -684,6 +684,15 @@ def _project_summaries(brand_id: Optional[str]) -> List[Dict[str, Any]]:
                 "i2i_count": len(data.get("i2i_images", [])),
                 "has_export": bool(data.get("outputs", {}).get("zip_path")),
                 "cover_thumb": cover_thumb or "",
+                "ig_grid_thumb": next(
+                    (p for p in [vmap.get("ig_clean_post_4x5"), vmap.get("ig_clean_cover_9x16"), cover_thumb] if p and Path(p).is_file()),
+                    cover_thumb or "",
+                ),
+                "aesthetic_preset": data.get("aesthetic_preset") or "",
+                "minimal_mark": data.get("minimal_mark") or "center_logo",
+                "grade_preset": data.get("grade_preset") or "original",
+                "grid_order": data.get("grid_order"),
+                "has_video": bool((data.get("outputs") or {}).get("video_report", {}).get("main_9x16", {}).get("file")),
             })
         except Exception:
             continue

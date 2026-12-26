@@ -13,6 +13,16 @@ from scipy import ndimage
 
 from app.settings import I2I_DIR, load_config
 
+# Brand-ready 1-click unified color grading presets (mirrored pixel-for-pixel in web/retouch-worker.js)
+COLOR_GRADE_PRESETS = [
+    {"id": "original", "name": "原图自然", "desc": "还原镜头本色，轻微锐化", "brightness": 1.00, "contrast": 1.04, "saturation": 1.02, "sharpness": 1.08, "warmth": 0.00},
+    {"id": "warm_ivory", "name": "暖象牙静奢", "desc": "低饱和暖大地色，适合轻奢包装与时尚主页", "brightness": 1.03, "contrast": 1.06, "saturation": 0.76, "sharpness": 1.10, "warmth": 0.38},
+    {"id": "editorial_bw", "name": "杂志黑白", "desc": "高反差黑白纪实，专治杂色车间与拼盘感", "brightness": 1.02, "contrast": 1.18, "saturation": 0.00, "sharpness": 1.16, "warmth": 0.00},
+    {"id": "gallery_daylight", "name": "画廊自然光", "desc": "柔和中性亚麻光感，还原手绘肌理层次", "brightness": 1.04, "contrast": 1.05, "saturation": 0.92, "sharpness": 1.12, "warmth": 0.14},
+    {"id": "soft_film", "name": "柔和胶片", "desc": "微暖低饱和胶片影调，耐看高级", "brightness": 1.01, "contrast": 1.08, "saturation": 0.84, "sharpness": 1.06, "warmth": 0.22},
+    {"id": "matte_steel", "name": "暗钢工业", "desc": "冷灰哑光金属反差，适合重型自由重量车间", "brightness": 0.97, "contrast": 1.16, "saturation": 0.78, "sharpness": 1.18, "warmth": -0.22},
+]
+
 
 def _apply_photo_grade(
     im: Image.Image,

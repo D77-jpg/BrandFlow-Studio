@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>BrandFlow · 外贸社媒助手</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111318'/%3E%3Ctext x='16' y='23' text-anchor='middle' fill='%23fff' font-family='Arial Black,sans-serif' font-size='20' font-weight='900'%3EB%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/styles.css?v=studio8" />
+  <link rel="stylesheet" href="/static/styles.css?v=studio9" />
 </head>
 <body>
   <header class="topbar glass">
@@ -100,6 +100,7 @@
             </select>
             <div class="seg-switch">
               <button class="seg-btn active" data-ov="gallery" onclick="switchOverviewMode('gallery')">画廊</button>
+              <button class="seg-btn" data-ov="iggrid" onclick="switchOverviewMode('iggrid')">IG 主页</button>
               <button class="seg-btn" data-ov="kanban" onclick="switchOverviewMode('kanban')">看板</button>
               <button class="seg-btn" data-ov="calendar" onclick="switchOverviewMode('calendar')">日历</button>
               <button class="seg-btn" data-ov="table" onclick="switchOverviewMode('table')">列表</button>
@@ -107,6 +108,7 @@
           </div>
         </div>
         <div id="ovModeGallery" class="gallery-wall"></div>
+        <div id="ovModeIgGrid" style="display:none"></div>
         <div id="ovModeKanban" style="display:none">
           <div class="kanban-board" id="kanbanBoard"></div>
         </div>
@@ -369,8 +371,45 @@
             <div>
               <div class="card">
                 <div class="card-head">
-                  <h2>封面与配图文字</h2>
-                  <button class="btn btn-primary btn-sm" onclick="triggerRenderVisuals()">生成全部高清图片</button>
+                  <h2>封面与配图视觉</h2>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <button class="btn btn-soft btn-sm" onclick="openMoodboardModal()">拼情绪板 (3×3 / 2×2)</button>
+                    <button class="btn btn-primary btn-sm" onclick="triggerRenderVisuals()">生成全部高清图片</button>
+                  </div>
+                </div>
+                <div class="aesthetic-bar">
+                  <div class="aesthetic-bar-row">
+                    <div class="aesthetic-pills" id="stAestheticPills" role="group" aria-label="视觉美学预设">
+                      <button type="button" class="ae-pill" data-ae="editorial_minimal" onclick="selectAestheticPreset('editorial_minimal')">极简画报</button>
+                      <button type="button" class="ae-pill" data-ae="studio_proof" onclick="selectAestheticPreset('studio_proof')">纪实工程</button>
+                      <button type="button" class="ae-pill" data-ae="editorial_card" onclick="selectAestheticPreset('editorial_card')">轻盈公告卡</button>
+                    </div>
+                    <label class="ae-toggle-lbl" title="开启后 Instagram / Threads 自动使用无文字纯净封面，YouTube / Pinterest 保留醒目标题封面">
+                      <input type="checkbox" id="stDualTrack" class="toggle" onchange="onAestheticControlChange()" />
+                      <span>IG 纯净双轨封面</span>
+                    </label>
+                  </div>
+                  <div class="aesthetic-controls-row">
+                    <div class="field" id="stMinimalMarkWrap">
+                      <label>极简画面标记</label>
+                      <select id="stMinimalMark" onchange="onAestheticControlChange()">
+                        <option value="none">纯净无字（全图留白）</option>
+                        <option value="center_logo">居中极简品牌字标</option>
+                        <option value="subtle_caption">底部克制细字短句</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>一键色调滤镜（LUT）</label>
+                      <select id="stGradePreset" onchange="onAestheticControlChange()">
+                        <option value="original">原图自然</option>
+                        <option value="warm_ivory">暖象牙静奢（丝绒/包装推荐）</option>
+                        <option value="editorial_bw">杂志黑白（高反差工艺特写）</option>
+                        <option value="gallery_daylight">画廊自然光（手绘/亚麻推荐）</option>
+                        <option value="soft_film">柔和胶片（低饱和静谧感）</option>
+                        <option value="matte_steel">暗钢工业（力量器械/金属）</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
                 <div class="grid-2">
                   <div class="field"><label>竖版封面顶部小标题</label><input type="text" id="c_cover_kicker" oninput="scheduleLivePreview();markDirty()" /></div>
@@ -411,6 +450,7 @@
               <div class="canvas-toolbar">
                 <div class="slot-pills">
                   <button class="slot-pill active" data-slot="cover_9x16" onclick="selectPreviewSlot('cover_9x16')">9:16 封面</button>
+                  <button class="slot-pill" data-slot="ig_clean_cover_9x16" onclick="selectPreviewSlot('ig_clean_cover_9x16')">IG 纯净封面</button>
                   <button class="slot-pill" data-slot="pin_2x3" onclick="selectPreviewSlot('pin_2x3')">2:3 配图</button>
                   <button class="slot-pill" data-slot="post_4x5" onclick="selectPreviewSlot('post_4x5')">4:5 主图</button>
                   <button class="slot-pill" data-slot="cover_16x9" onclick="selectPreviewSlot('cover_16x9')">16:9 横封面</button>
@@ -467,6 +507,17 @@
                       <option value="en-US-BrianNeural">美式自然男声 (Brian)</option>
                       <option value="en-GB-RyanNeural">英式沉稳男声 (Ryan)</option>
                     </select>
+                  </label>
+                  <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px">
+                    成片风格
+                    <select id="v3VideoStyle" style="width:auto;padding:4px 9px;font-size:12px">
+                      <option value="studio_proof">广播解说版（带角标与大字幕）</option>
+                      <option value="quiet_film">静奢极简片（无角标·轻电影字幕）</option>
+                    </select>
+                  </label>
+                  <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px;cursor:pointer">
+                    <input type="checkbox" id="v3ShowSubs" checked />
+                    显示字幕
                   </label>
                   <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px;cursor:pointer">
                     <input type="checkbox" id="v3GpuSrCheck" checked />
@@ -807,6 +858,14 @@
               <div class="field"><label>品牌官网</label><input type="text" id="bk_web" /></div>
               <div class="field"><label>商务邮箱</label><input type="text" id="bk_email" /></div>
             </div>
+            <div class="field">
+              <label>默认视觉美学预设（新建计划自动沿用）</label>
+              <select id="bk_aesthetic">
+                <option value="editorial_minimal">极简画报（纯图留白 / 居中字标，适合高定包装与艺术画廊）</option>
+                <option value="studio_proof">纪实工程（硬核大字卖点，适合工业器械与 B2B 实测）</option>
+                <option value="editorial_card">轻盈公告卡（无框居中衬线体，适合节庆与上新通告）</option>
+              </select>
+            </div>
             <div class="oem-mode-box">
               <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer">
                 <input type="checkbox" id="bk_oem_only" class="toggle" />
@@ -880,6 +939,32 @@
               <div class="grid-2">
                 <div class="field"><label>成品保存文件夹</label><input type="text" id="bk_out_root" /></div>
                 <div class="field"><label>品牌素材文件夹</label><input type="text" id="bk_vault_root" /></div>
+              </div>
+            </div>
+            <div class="card hl-kit-card" id="hlKitCard">
+              <div class="card-head">
+                <div>
+                  <h2>IG 主页头像与精选动态封面套件</h2>
+                  <p class="muted" style="font-size:12px;margin-top:2px">一键生成风格统一的 1080×1080 头像、6–8 枚圆形 Highlights 封面与打包 ZIP。</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btnGenHighlightsKit" onclick="generateBrandHighlightsKit()">一键生成套件</button>
+              </div>
+              <div class="grid-2" style="margin-bottom:10px">
+                <div class="field" style="margin-bottom:0">
+                  <label>套件视觉风格</label>
+                  <select id="hlStyleSelect" class="hl-kit-ctrl">
+                    <option value="minimal_light">极简象牙白（纯白底细圈 + 居中字标）</option>
+                    <option value="warm_linen">暖亚麻杂志（米灰画廊底 + 复古边线）</option>
+                    <option value="quiet_dark">静奢暗炭黑（曜石黑底 + 柔金/纯白标）</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label>精选动态标签（逗号分隔，留空按行业推荐）</label>
+                  <input type="text" id="hlTitlesInput" class="hl-kit-ctrl" placeholder="例如：Factory, Fabrics, Boxes, OEM, QC, FAQ" />
+                </div>
+              </div>
+              <div id="hlPreviewGrid" class="hl-preview-area">
+                <div class="muted" style="font-size:12px">点击「一键生成套件」即可预览头像与圆形精选封面。</div>
               </div>
             </div>
           </div>
@@ -1146,13 +1231,15 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
             <p class="muted" id="rtHint"></p>
           </div>
           <div class="rt-toolbar">
-            <strong>画面调整</strong>
+            <strong>画面调色与预设</strong>
             <button class="btn btn-ghost btn-xs" id="rtReset">恢复默认</button>
           </div>
+          <div class="rt-preset-bar" id="rtPresetBar" role="group" aria-label="一键滤镜预设"></div>
           <div class="rt-adjustments">
             <label>亮度<input type="range" id="rtBri" min="0.80" max="1.25" step="0.01" value="1.00" /><output id="lblRtBri" for="rtBri">1.00</output></label>
             <label>对比度<input type="range" id="rtCon" min="0.85" max="1.30" step="0.01" value="1.06" /><output id="lblRtCon" for="rtCon">1.06</output></label>
-            <label>饱和度<input type="range" id="rtSat" min="0.80" max="1.25" step="0.01" value="1.04" /><output id="lblRtSat" for="rtSat">1.04</output></label>
+            <label>饱和度<input type="range" id="rtSat" min="0.00" max="1.30" step="0.01" value="1.04" /><output id="lblRtSat" for="rtSat">1.04</output></label>
+            <label>色温<input type="range" id="rtWarmth" min="-1.00" max="1.00" step="0.02" value="0.00" /><output id="lblRtWarmth" for="rtWarmth">0.00</output></label>
             <label>锐度<input type="range" id="rtShp" min="0.90" max="1.50" step="0.01" value="1.12" /><output id="lblRtShp" for="rtShp">1.12</output></label>
           </div>
           <label class="rt-flip">水平镜像 <input type="checkbox" class="toggle" id="rtFlipH" /></label>
@@ -1223,9 +1310,69 @@ POST http://127.0.0.1:8765/api/projects/{id}/export</div>
     </div>
   </div>
 
+  <div class="modal-mask" id="moodboardModal">
+    <div class="modal-box mb-modal-box" role="dialog" aria-modal="true" aria-labelledby="mbTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="mbTitle">多格情绪板拼图（Moodboard Collage）</h2>
+          <p class="muted" style="font-size:12px;margin-top:2px">一键将品牌材质细节、车间实拍拼为 3×3 / 2×2 高定杂志墙，自动加入本期配图。</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('moodboardModal')">关闭</button>
+      </div>
+      <div class="mb-config-bar">
+        <div class="field" style="margin-bottom:0">
+          <label>拼图版式</label>
+          <select id="mbLayout" onchange="updateMoodboardQuotaHint()">
+            <option value="3x3">3×3 九宫格细节墙（推荐 9 张）</option>
+            <option value="2x2">2×2 四格画报（推荐 4 张）</option>
+            <option value="1+2">1+2 杂志特写（1 主图 + 2 细节）</option>
+            <option value="2x3">2×3 六格纵向目录（推荐 6 张）</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>成品画幅</label>
+          <select id="mbRatio">
+            <option value="4:5">4:5 竖版主图（1080×1350）</option>
+            <option value="1:1">1:1 方形图（1080×1080）</option>
+            <option value="9:16">9:16 竖屏封面（1080×1920）</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>画面调色滤镜</label>
+          <select id="mbGrade">
+            <option value="original">原图自然</option>
+            <option value="warm_ivory">暖象牙静奢</option>
+            <option value="editorial_bw">杂志黑白</option>
+            <option value="gallery_daylight">画廊自然光</option>
+            <option value="soft_film">柔和胶片</option>
+            <option value="matte_steel">暗钢工业</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>网格留白：<span id="lblMbGap">10px</span></label>
+          <input type="range" id="mbGap" min="0" max="24" step="2" value="10" oninput="byId('lblMbGap').textContent=this.value+'px'" />
+        </div>
+      </div>
+      <div class="mb-options-row">
+        <label class="mb-chk"><input type="checkbox" id="mbCenterMark" class="toggle" /><span>居中叠加极简品牌字标</span></label>
+        <label class="mb-chk"><input type="checkbox" id="mbSetCover" class="toggle" /><span>生成后设为本期封面</span></label>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+          <span class="muted" id="mbSelectedCount" style="font-size:12px">已选 0 张</span>
+          <button class="btn btn-ghost btn-xs" onclick="autoPickMoodboardImages()">智能选满</button>
+          <button class="btn btn-ghost btn-xs" onclick="clearMoodboardPicks()">清空</button>
+        </div>
+      </div>
+      <div class="mb-picker-grid" id="mbPickerGrid"></div>
+      <div class="mb-modal-foot">
+        <input type="text" id="mbLabel" placeholder="情绪板名称（选填，例如：丝绒色卡 3×3 细节墙）" style="max-width:340px" />
+        <button class="btn btn-primary" id="btnBuildMoodboard" onclick="submitMoodboardBuild()">生成情绪板并加入本期</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=studio8"></script>
-  <script src="/static/workspace.js?v=studio8"></script>
-  <script src="/static/retouch.js?v=studio6"></script>
+  <script src="/static/app.js?v=studio9"></script>
+  <script src="/static/workspace.js?v=studio9"></script>
+  <script src="/static/retouch.js?v=studio9"></script>
 </body>
 </html>

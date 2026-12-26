@@ -2,6 +2,17 @@
 
 All notable changes to **BrandFlow Studio** are documented in this file.
 
+## [3.2.0] — 2026-12-26
+### Added
+- **Editorial Minimal Visual System & Aesthetic Presets (`app/editorial_studio.py`, `app/render_visuals.py`, `app/main.py`)**: Introduced 3 brand-aware aesthetic presets (`editorial_minimal` for pure photo / centered wordmark / subtle caption quiet-luxury feeds, `studio_proof` for high-impact industrial B2B engineering covers, and `editorial_card` for borderless serif announcement cards), persisted per brand and per episode (`PATCH /api/projects/{id}/aesthetic`).
+- **Dual-Track Platform Covers (`app/render_visuals.py`, `app/exporter.py`, `app/public_relay.py`)**: Enabled `dual_track_ig_clean` so one campaign simultaneously exports minimalist text-free covers (`IG_CLEAN_cover_1080x1920.jpg`, `IG_CLEAN_post_4x5_1080x1350.jpg`) for Instagram/Threads and information-hook covers (`FINAL_03_cover_1080x1920.jpg`, `PIN_*`) for YouTube Shorts/Pinterest, automatically wired into ZIP packages, GrokBot prompts, and CDN manifests.
+- **Multi-Grid Moodboard Collage Builder (`app/editorial_studio.py`, `web/index.html`, `web/app.js`)**: Added `POST /api/projects/{id}/moodboard` and an interactive modal supporting `3x3`, `2x2`, `1+2`, and `2x3` layouts (`4:5` / `1:1` / `9:16`), customizable grid gap, unified LUT color grading, optional centered brand mark, and smart pure-photography candidate prioritization.
+- **6 Pixel-Matched Brand Color Grade LUTs (`app/photo_retouch.py`, `web/retouch-worker.js`, `web/retouch.js`)**: Added `warmth` channel math parity to the off-thread Web Worker (`retouch-worker.js`) alongside 6 1-click LUT chips (`original`, `warm_ivory`, `editorial_bw`, `gallery_daylight`, `soft_film`, `matte_steel`) in both the Canvas preview and Local Retouch modal.
+- **IG 3-Column Feed Grid Planner (`web/workspace.js`, `app/main.py`)**: Added an **IG 主页** view mode in Overview featuring realistic brand profile header, Highlights circle preview, drag-and-drop 3-column `4:5` post reordering (`POST /api/brands/{id}/grid_reorder` with optional scheduled-date swap), and a live Visual Health Diagnostics panel checking minimal ratio, consecutive heavy-poster streaks, and B&W cadence.
+- **1-Click IG Profile Avatar & Highlights Kit (`app/editorial_studio.py`, `app/main.py`, `web/index.html`, `web/app.js`)**: Added `POST /api/brands/{id}/highlights_kit` and a Brand Kit card that renders unified `1080×1080` brand Avatar + 6–10 circular Highlight covers (`minimal_light`, `warm_linen`, `quiet_dark`) packaged in a CRC-verified ZIP.
+- **Quiet Film Video Mode (`app/video_v3_pro.py`, `app/main.py`, `web/index.html`, `web/app.js`)**: Added `video_style: "quiet_film"` and `show_subtitles` toggle to V3 video rendering, suppressing persistent top-left header badges, switching to understated 38px Georgia cinema captions, and rendering a clean centered brand lockup outro.
+- **Expanded Regression Suite (`tests/test_workflow.py`)**: Grew automated coverage from 12 to 16 isolated tests covering moodboard rendering & B&W grading, Highlights Kit ZIP CRC verification, dual-track Instagram vs. YouTube export routing, aesthetic patching, and grid reorder persistence.
+
 ## [3.1.1] — 2026-12-24
 ### Improved
 - **Official Brand Marks in Switcher (`app/settings.py`, `web/workspace.js`, `web/styles.css`)**: Dynamically extracts each brand's official logo mark from its Brand Kit SVG (`logo_mark_svg`) and renders it inside both the topbar brand trigger and dropdown menu instead of fallback single-letter badges.

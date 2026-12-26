@@ -112,7 +112,7 @@ function formState(selector) {
 }
 
 function kitState() {
-  return formState('#view-brandkit :is(input, select, textarea)');
+  return formState('#view-brandkit :is(input, select, textarea):not(.hl-kit-ctrl)');
 }
 
 function integrationState() {
@@ -308,9 +308,12 @@ function switchOverviewMode(mode) {
   OVERVIEW_MODE = mode;
   byId('ovModeGallery').hidden = mode !== 'gallery';
   document.querySelectorAll('#view-overview .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.ov === mode));
+  const igEl = document.getElementById('ovModeIgGrid');
+  if (igEl) igEl.style.display = mode === 'iggrid' ? 'block' : 'none';
   document.getElementById('ovModeKanban').style.display = mode === 'kanban' ? 'block' : 'none';
   document.getElementById('ovModeCalendar').style.display = mode === 'calendar' ? 'block' : 'none';
   document.getElementById('ovModeTable').style.display = mode === 'table' ? 'block' : 'none';
+  if (mode === 'iggrid' && typeof renderIgFeedGridPlanner === 'function') renderIgFeedGridPlanner();
   if (mode === 'calendar') renderCalendar();
 }
 
@@ -536,6 +539,17 @@ function bindProjectToForm() {
   document.getElementById('lblFocusX').textContent = `${fx}%`;
   document.getElementById('lblFocusY').textContent = `${fy}%`;
 
+  // V3.2 aesthetic & video style controls
+  const defAe = ACTIVE_BRAND?.aesthetic_preset || (['genesis', 'velaturo'].includes(ACTIVE_BRAND?.id) ? 'editorial_minimal' : 'studio_proof');
+  const ae = p.aesthetic_preset || defAe;
+  const mm = p.minimal_mark || (ae === 'editorial_minimal' ? 'center_logo' : 'none');
+  const gp = p.grade_preset || 'original';
+  const dt = p.dual_track_ig_clean !== undefined ? !!p.dual_track_ig_clean : (ae === 'editorial_minimal');
+  syncAestheticBarUI(ae, mm, gp, dt);
+  setVal('v3VideoStyle', p.video_style || (ae === 'editorial_minimal' ? 'quiet_film' : 'studio_proof'));
+  const subChk = byId('v3ShowSubs');
+  if (subChk) subChk.checked = p.show_subtitles !== undefined ? !!p.show_subtitles : true;
+
   renderBriefSummary();
   renderComposerUI();
   renderStudioPools();
@@ -584,6 +598,47 @@ function pullFormIntoProject() {
   p.visual_picks.cover_bg_x = parseInt(getVal('vp_x') || '55', 10);
   p.visual_picks.cover_bg_y = parseInt(getVal('vp_y') || '50', 10);
   p.visual_picks.cover_bg_pos = `${p.visual_picks.cover_bg_x}% ${p.visual_picks.cover_bg_y}%`;
+
+  const activeAeBtn = document.querySelector('#stAestheticPills .ae-pill.active');
+  if (activeAeBtn) p.aesthetic_preset = activeAeBtn.dataset.ae;
+  if (byId('stMinimalMark')) p.minimal_mark = getVal('stMinimalMark') || 'none';
+  if (byId('stGradePreset')) p.grade_preset = getVal('stGradePreset') || 'original';
+  if (byId('stDualTrack')) p.dual_track_ig_clean = !!byId('stDualTrack').checked;
+  if (byId('v3VideoStyle')) p.video_style = getVal('v3VideoStyle') || 'studio_proof';
+  if (byId('v3ShowSubs')) p.show_subtitles = !!byId('v3ShowSubs').checked;
+}
+
+function syncAestheticBarUI(ae, mm, gp, dt) {
+  document.querySelectorAll('#stAestheticPills .ae-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.ae === ae);
+  });
+  setVal('stMinimalMark', mm || 'none');
+  setVal('stGradePreset', gp || 'original');
+  const dtEl = byId('stDualTrack');
+  if (dtEl) dtEl.checked = !!dt;
+  const mmWrap = byId('stMinimalMarkWrap');
+  if (mmWrap) mmWrap.style.opacity = ae === 'editorial_minimal' ? '1' : '0.52';
+}
+
+function selectAestheticPreset(presetId) {
+  if (!CURRENT_PROJECT) return;
+  const curMark = getVal('stMinimalMark') || 'center_logo';
+  const nextMark = presetId === 'editorial_minimal' ? (curMark === 'none' ? 'center_logo' : curMark) : 'none';
+  const nextDual = presetId === 'editorial_minimal' ? true : !!byId('stDualTrack')?.checked;
+  syncAestheticBarUI(presetId, nextMark, getVal('stGradePreset') || 'original', nextDual);
+  if (byId('v3VideoStyle')) {
+    setVal('v3VideoStyle', presetId === 'editorial_minimal' ? 'quiet_film' : 'studio_proof');
+  }
+  pullFormIntoProject();
+  markDirty(true);
+  scheduleLivePreview();
+}
+
+function onAestheticControlChange() {
+  if (!CURRENT_PROJECT) return;
+  pullFormIntoProject();
+  markDirty(true);
+  scheduleLivePreview();
 }
 
 // Compare against the last loaded version so a background task cannot be
@@ -1995,14 +2050,20 @@ async function refreshLiveCanvas() {
   frame.style.height = `${res.height}px`;
   frame.style.transform = `scale(${scale})`;
   frame.srcdoc = res.html;
-  const ratioMap = { cover_9x16: '9:16', pin_2x3: '2:3', post_4x5: '4:5', cover_16x9: '16:9' };
+  const ratioMap = {
+    cover_9x16: '9:16',
+    ig_clean_cover_9x16: '9:16 · IG 纯净',
+    pin_2x3: '2:3',
+    post_4x5: '4:5',
+    cover_16x9: '16:9',
+  };
   const specBadge = document.getElementById('darkroomSpecBadge');
   if (specBadge) specBadge.textContent = `${res.width}×${res.height} · ${ratioMap[ACTIVE_PREVIEW_SLOT] || 'PRO'}`;
   toggleLiveGuides();
 }
 
 function toggleLiveGuides() {
-  const is916 = ACTIVE_PREVIEW_SLOT === 'cover_9x16';
+  const is916 = ACTIVE_PREVIEW_SLOT === 'cover_9x16' || ACTIVE_PREVIEW_SLOT === 'ig_clean_cover_9x16';
   document.getElementById('liveIgGuide').classList.toggle('on', is916 && document.getElementById('chkIgGrid').checked);
   document.getElementById('liveSafeGuide').classList.toggle('on', is916 && document.getElementById('chkSafeBot').checked);
 }
@@ -3008,13 +3069,15 @@ async function triggerBuildVideosV3() {
   if (!await saveCurrentProject(true)) return;
   const voice = getVal('v3VoiceSelect') || 'en-US-AndrewMultilingualNeural';
   const enable_gpu_sr = byId('v3GpuSrCheck')?.checked ?? true;
+  const video_style = getVal('v3VideoStyle') || 'studio_proof';
+  const show_subtitles = byId('v3ShowSubs')?.checked ?? true;
   const count = videoClips().length;
   const voiceover_lines = readVoiceLines();
   if (!count) return toast('请先从素材库添加视频镜头');
   if (voiceover_lines.length > count) return toast('旁白行数超过视频镜头数，请合并多出的行后再制作');
-  await startProjectJob('build_videos_v3', { voice, enable_gpu_sr, voiceover_lines }, () => {
+  await startProjectJob('build_videos_v3', { voice, enable_gpu_sr, voiceover_lines, video_style, show_subtitles }, () => {
     switchStudioTab('qc');
-    toast('配音视频已生成，请检查字幕和声音');
+    toast(video_style === 'quiet_film' ? '静奢极简片已生成，请检查预览' : '配音视频已生成，请检查字幕和声音');
   });
 }
 
@@ -3089,6 +3152,7 @@ async function removeCampaign(pid) {
 function visualName(key, index) {
   const names = {
     cover_9x16:'竖版封面 · 9:16', cover_16x9:'横版封面 · 16:9',
+    ig_clean_cover_9x16:'IG 纯净封面 · 9:16', ig_clean_post_4x5:'IG 纯净主图 · 4:5',
     post_4x5:'帖子配图 · 4:5', bonus_4x5:'补充配图 · 4:5',
     pin_2x3:'Pinterest 配图 · 2:3', carousel_overview:'轮播图总览',
   };
@@ -3225,6 +3289,8 @@ function bindBrandKitForm() {
   const b = ACTIVE_BRAND; const th = b.theme || {};
   setVal('bk_name', b.name); setVal('bk_model', b.business_model || 'B2B_OEM');
   setVal('bk_web', b.website); setVal('bk_email', b.email);
+  const defAe = b.aesthetic_preset || (['genesis', 'velaturo'].includes(b.id) ? 'editorial_minimal' : 'studio_proof');
+  setVal('bk_aesthetic', defAe);
   setVal('bk_tagline', b.tagline); setVal('bk_pos', b.positioning);
   setVal('bk_mission', b.mission || '');
   const oemChk = document.getElementById('bk_oem_only');
@@ -3241,6 +3307,7 @@ function bindBrandKitForm() {
       <input type="checkbox" class="bk-plat-chk" value="${p.id}" ${act.has(p.id) ? 'checked' : ''} /> ${p.name}
     </label>
   `).join('');
+  renderHighlightsKitUI();
   kitSnapshot = kitState();
 }
 
@@ -3251,6 +3318,7 @@ async function saveBrandKit() {
   const b = JSON.parse(JSON.stringify(ACTIVE_BRAND));
   b.name = getVal('bk_name').trim(); b.business_model = getVal('bk_model');
   b.website = getVal('bk_web').trim(); b.email = getVal('bk_email').trim();
+  if (byId('bk_aesthetic')) b.aesthetic_preset = getVal('bk_aesthetic') || 'editorial_minimal';
   b.tagline = getVal('bk_tagline').trim(); b.positioning = getVal('bk_pos').trim();
   b.mission = getVal('bk_mission').trim();
   b.oem_only = !!document.getElementById('bk_oem_only')?.checked;
@@ -3719,6 +3787,206 @@ window.addEventListener('keydown', e => {
 window.addEventListener('resize', () => {
   requestAnimationFrame(fitDeviceToViewport);
 });
+
+// ==================== V3.2 MOODBOARD COLLAGE & HIGHLIGHTS KIT ====================
+let MB_CANDIDATES = [];
+let MB_SELECTED = [];
+
+function _mbNeedCount() {
+  const layout = getVal('mbLayout') || '3x3';
+  return { '3x3': 9, '2x2': 4, '1+2': 3, '2x3': 6 }[layout] || 9;
+}
+
+function updateMoodboardQuotaHint() {
+  const need = _mbNeedCount();
+  const el = byId('mbSelectedCount');
+  if (el) el.textContent = `已选 ${MB_SELECTED.length} 张（当前版式推荐 ${need} 张，不足会自动循环补齐）`;
+}
+
+function renderMoodboardPicker() {
+  const grid = byId('mbPickerGrid');
+  if (!grid) return;
+  updateMoodboardQuotaHint();
+  if (!MB_CANDIDATES.length) {
+    grid.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:24px;text-align:center">暂无可用图片，请先上传或采集品牌实拍图。</div>';
+    return;
+  }
+  grid.innerHTML = MB_CANDIDATES.map(it => {
+    const order = MB_SELECTED.indexOf(it.abs_path);
+    const enc = encodeURIComponent(it.abs_path).replaceAll("'", '%27');
+    return `
+      <button type="button" class="mb-pick-card ${order >= 0 ? 'picked' : ''}" onclick="toggleMoodboardPick('${enc}')">
+        <img src="${thumbUrl(it.abs_path)}" loading="lazy" alt="" />
+        <span class="mb-pick-badge">${order >= 0 ? order + 1 : '+'}</span>
+        <span class="mb-pick-name">${escapeHtml(it.label || it.file_name || '')}</span>
+      </button>`;
+  }).join('');
+}
+
+function toggleMoodboardPick(encPath) {
+  const p = decodeURIComponent(encPath);
+  const idx = MB_SELECTED.indexOf(p);
+  if (idx >= 0) MB_SELECTED.splice(idx, 1);
+  else MB_SELECTED.push(p);
+  renderMoodboardPicker();
+}
+
+function autoPickMoodboardImages() {
+  const need = _mbNeedCount();
+  MB_SELECTED = MB_CANDIDATES.slice(0, need).map(x => x.abs_path);
+  renderMoodboardPicker();
+}
+
+function clearMoodboardPicks() {
+  MB_SELECTED = [];
+  renderMoodboardPicker();
+}
+
+async function openMoodboardModal() {
+  if (!CURRENT_PROJECT) return toast('请先选择或新建一期内容计划');
+  const seen = new Set();
+  const cleanPhotos = [];
+  const slideCards = [];
+  const push = (abs_path, label, isCard = false) => {
+    if (!abs_path) return;
+    const key = abs_path.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    (isCard ? slideCards : cleanPhotos).push({ abs_path, label });
+  };
+  // Prefer pure text-free product/factory photography first so 3x3 moodboards stay ultra-clean
+  const vp = CURRENT_PROJECT.visual_picks || {};
+  ['cover_bg', 'post45_bg', 'pin_bg', 'bonus45_bg', 'yt169_right'].forEach(k => push(vp[k], '本期底图', false));
+  (CURRENT_PROJECT.i2i_images || []).forEach(x => {
+    const isCard = x.mode === 'gallery_carousel_slide' || /轮播\s*\d+\/\d+/i.test(x.label || '');
+    push(x.abs_path, x.label || '本期配图', isCard);
+  });
+  MB_CANDIDATES = [...cleanPhotos, ...slideCards];
+  MB_SELECTED = cleanPhotos.slice(0, _mbNeedCount()).map(x => x.abs_path);
+  setVal('mbGrade', getVal('stGradePreset') || CURRENT_PROJECT.grade_preset || 'original');
+  setVal('mbLabel', '');
+  renderMoodboardPicker();
+  byId('moodboardModal').classList.add('show');
+
+  // Supplement with pure brand vault photography (placed ahead of text slide cards)
+  try {
+    const res = await api(`/api/vault?brand_id=${encodeURIComponent(ACTIVE_BRAND.id)}&media_type=image&page=1&page_size=48`);
+    (res.items || []).forEach(it => {
+      if (!/logo|标识|avatar|highlight|carousel|overview|check_sheet/i.test(it.file_name || '')) {
+        push(it.abs_path, it.file_name, false);
+      }
+    });
+    MB_CANDIDATES = [...cleanPhotos, ...slideCards];
+    MB_SELECTED = MB_CANDIDATES.slice(0, _mbNeedCount()).map(x => x.abs_path);
+    renderMoodboardPicker();
+  } catch (_) {}
+}
+
+async function submitMoodboardBuild() {
+  if (!CURRENT_PROJECT) return;
+  if (!MB_SELECTED.length) return toast('请至少点选 1 张图片');
+  const btn = byId('btnBuildMoodboard');
+  btn.disabled = true;
+  btn.textContent = '正在拼图渲染…';
+  try {
+    const res = await api(`/api/projects/${encodeURIComponent(CURRENT_PROJECT.id)}/moodboard`, {
+      method: 'POST',
+      body: JSON.stringify({
+        image_paths: MB_SELECTED,
+        layout: getVal('mbLayout') || '3x3',
+        ratio: getVal('mbRatio') || '4:5',
+        gap_px: parseInt(getVal('mbGap') || '10', 10),
+        grade_preset: getVal('mbGrade') || 'original',
+        center_mark: !!byId('mbCenterMark')?.checked,
+        set_as_cover: !!byId('mbSetCover')?.checked,
+        label: getVal('mbLabel').trim(),
+      }),
+    });
+    closeModal('moodboardModal');
+    await refreshJobProject(CURRENT_PROJECT.id);
+    if (byId('sub-canvas').classList.contains('active')) refreshLiveCanvas();
+    if (res?.item?.abs_path && typeof showRetouchResult === 'function') {
+      showRetouchResult(res.item.abs_path);
+    }
+    toast('情绪板已生成并加入本期配图');
+  } catch (err) {
+    toast('拼图生成失败：' + friendlyError(err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '生成情绪板并加入本期';
+  }
+}
+
+function renderHighlightsKitUI() {
+  const b = ACTIVE_BRAND;
+  const grid = byId('hlPreviewGrid');
+  if (!b || !grid) return;
+  const kit = b.highlights_kit;
+  const defTitles = Array.isArray(META?.default_highlights)
+    ? META.default_highlights
+    : (META?.default_highlights?.[b.id] || ['Factory', 'Process', 'Catalog', 'OEM', 'Quality', 'FAQ']);
+  if (kit?.style && byId('hlStyleSelect')) setVal('hlStyleSelect', kit.style);
+  if (byId('hlTitlesInput') && !getVal('hlTitlesInput').trim()) {
+    setVal('hlTitlesInput', (kit?.titles?.length ? kit.titles : defTitles).join(', '));
+  }
+  if (!kit || !(kit.items || []).length) {
+    grid.innerHTML = `<div class="muted" style="font-size:12px">尚未为 ${escapeHtml(b.name)} 生成主页视觉套件。推荐标签：${escapeHtml(defTitles.join(' / '))}</div>`;
+    return;
+  }
+  const avatar = kit.items.find(x => x.kind === 'avatar');
+  const hls = kit.items.filter(x => x.kind === 'highlight');
+  grid.innerHTML = `
+    <div class="hl-result-strip">
+      ${avatar ? `
+        <div class="hl-circle-item is-avatar">
+          <div class="hl-circle-thumb"><img src="${fileUrl(avatar.abs_path)}" alt="头像" /></div>
+          <span>主页头像</span>
+        </div>` : ''}
+      ${hls.map(it => `
+        <div class="hl-circle-item">
+          <div class="hl-circle-thumb"><img src="${fileUrl(it.abs_path)}" alt="${escapeHtml(it.title)}" /></div>
+          <span>${escapeHtml(it.title)}</span>
+        </div>`).join('')}
+    </div>
+    <div class="hl-result-foot">
+      <span class="muted" style="font-size:11.5px">共 ${kit.items.length} 张 1080×1080 高清图 · ZIP ${kit.zip_size_mb || 0} MB</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${kit.kit_dir ? `<button class="btn btn-ghost btn-xs" data-path="${escapeHtml(kit.kit_dir)}" onclick="openInExplorer(this.dataset.path)">打开文件夹</button>` : ''}
+        ${kit.zip_path ? `<button class="btn btn-soft btn-xs" data-path="${escapeHtml(kit.zip_path)}" onclick="openInExplorer(this.dataset.path)">查看 ZIP 包</button>` : ''}
+      </div>
+    </div>`;
+}
+
+async function generateBrandHighlightsKit() {
+  if (!ACTIVE_BRAND) return;
+  const btn = byId('btnGenHighlightsKit');
+  const style = getVal('hlStyleSelect') || 'minimal_light';
+  const rawTitles = getVal('hlTitlesInput').trim();
+  const titles = rawTitles ? rawTitles.split(/[,，/；;]+/).map(s => s.trim()).filter(Boolean) : [];
+  if (btn) { btn.disabled = true; btn.textContent = '正在渲染圆标套件…'; }
+  try {
+    const res = await api(`/api/brands/${encodeURIComponent(ACTIVE_BRAND.id)}/highlights_kit`, {
+      method: 'POST',
+      body: JSON.stringify({ style, titles }),
+    });
+    ACTIVE_BRAND.highlights_kit = {
+      style: res.style,
+      titles: (res.items || []).filter(x => x.kind === 'highlight').map(x => x.title),
+      kit_dir: res.kit_dir,
+      zip_path: res.zip_path,
+      zip_size_mb: res.zip_size_mb,
+      items: res.items || [],
+      generated_at: res.generated_at,
+    };
+    renderHighlightsKitUI();
+    if (OVERVIEW_MODE === 'iggrid' && typeof renderIgFeedGridPlanner === 'function') renderIgFeedGridPlanner();
+    toast(`已生成 ${res.count || 0} 枚 1080×1080 主页视觉封面与 ZIP`);
+  } catch (err) {
+    toast('生成套件失败：' + friendlyError(err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '一键生成套件'; }
+  }
+}
 
 window.addEventListener('DOMContentLoaded', () => {
   setupDropzone();

@@ -16,7 +16,14 @@ from app.crawler_engine import BENCHMARK_STORES, load_crawl_history, run_crawl_j
 from app.exporter import export_release_package
 from app.image_i2i import get_brand_refresh_presets, run_i2i_transform
 from app.llm_copy import generate_b2b_copy, generate_voiceover_script, rewrite_single_platform_copy
-from app.photo_retouch import auto_purify_oem_photo, retouch_real_photo
+from app.editorial_studio import (
+    AESTHETIC_PRESETS,
+    DEFAULT_HIGHLIGHTS_BY_INDUSTRY,
+    build_moodboard_collage,
+    generate_highlights_kit,
+    get_brand_default_aesthetic,
+)
+from app.photo_retouch import COLOR_GRADE_PRESETS, auto_purify_oem_photo, retouch_real_photo
 from app.public_relay import (
     get_relay_status,
     publish_project_to_cdn,
@@ -229,6 +236,36 @@ class AutoPurifyReq(BaseModel):
     flip_h: bool = False
 
 
+class MoodboardReq(BaseModel):
+    image_paths: List[str]
+    layout: str = "3x3"                # 3x3 | 2x2 | 1+2 | 2x3
+    ratio: str = "4:5"                 # 4:5 | 1:1 | 9:16
+    gap_px: int = 10
+    outer_pad_px: int = 0
+    bg_color: str = "#F7F6F2"
+    grade_preset: str = "original"
+    center_mark: bool = False
+    label: str = ""
+    set_as_cover: bool = False
+
+
+class HighlightsKitReq(BaseModel):
+    titles: List[str] = []
+    style: str = "minimal_light"       # minimal_light | warm_linen | quiet_dark
+
+
+class GridReorderReq(BaseModel):
+    project_ids: List[str]
+    swap_dates: bool = True
+
+
+class AestheticPatchReq(BaseModel):
+    aesthetic_preset: Optional[str] = None
+    minimal_mark: Optional[str] = None
+    grade_preset: Optional[str] = None
+    dual_track_ig_clean: Optional[bool] = None
+
+
 # --- Core Routes ---
 @app.get("/")
 def serve_index():
@@ -244,7 +281,7 @@ def api_meta(brand_id: Optional[str] = None):
     clips = list_verified_clips(bid)
     return {
         "app_name": "BrandFlow Studio",
-        "version": "3.0.0",
+        "version": "3.2.0",
         "active_brand_id": brand["id"],
         "brand": brand,
         "brands": list_brands(),
@@ -253,6 +290,9 @@ def api_meta(brand_id: Optional[str] = None):
         "all_platforms": ALL_PLATFORMS,
         "benchmark_stores": brand.get("crawler_stores") or BENCHMARK_STORES,
         "i2i_presets": get_brand_refresh_presets(brand["id"]),
+        "aesthetic_presets": AESTHETIC_PRESETS,
+        "grade_presets": COLOR_GRADE_PRESETS,
+        "default_highlights": DEFAULT_HIGHLIGHTS_BY_INDUSTRY.get((brand.get("industry") or "").lower(), ["Factory", "Craft", "Collection", "Custom", "Quality", "Contact"]),
         "verified_clips_count": len(clips),
         "vault_stats": {
             "total": len(items),
@@ -824,6 +864,8 @@ class BuildVideoV3Req(BaseModel):
     voiceover_lines: list[str] = []
     outro_headline: str = ""
     outro_sub: str = ""
+    video_style: str = "studio_proof"    # studio_proof | quiet_film
+    show_subtitles: bool = True
 
 
 class RewriteFieldReq(BaseModel):
@@ -895,6 +937,8 @@ def api_build_videos_v3(project_id: str, req: BuildVideoV3Req):
             voiceover_lines=req.voiceover_lines,
             outro_headline=req.outro_headline or None,
             outro_sub=req.outro_sub or None,
+            video_style=req.video_style,
+            show_subtitles=req.show_subtitles,
             progress_cb=progress_cb,
         )
         _store_outputs(project_id, {"video_report": report, "last_video_at": int(time.time())},
@@ -1086,3 +1130,105 @@ def api_remove_project_public_links(project_id: str):
         return remove_project_from_cdn(project_id)
     except Exception as e:
         raise HTTPException(500, str(e))
+
+
+# --- V3.2 Editorial Minimal, Moodboard Collage, Feed Grid Planner & Highlights Kit ---
+@app.patch("/api/projects/{project_id}/aesthetic")
+def api_patch_project_aesthetic(project_id: str, req: AestheticPatchReq):
+    with _edit_project(project_id) as p:
+        if req.aesthetic_preset is not None:
+            p["aesthetic_preset"] = req.aesthetic_preset
+        if req.minimal_mark is not None:
+            p["minimal_mark"] = req.minimal_mark
+        if req.grade_preset is not None:
+            p["grade_preset"] = req.grade_preset
+        if req.dual_track_ig_clean is not None:
+            p["dual_track_ig_clean"] = req.dual_track_ig_clean
+    return p
+
+
+@app.post("/api/projects/{project_id}/moodboard")
+def api_create_moodboard(project_id: str, req: MoodboardReq):
+    proj = load_project(project_id)
+    if not proj:
+        raise HTTPException(404, "内容计划不存在")
+    try:
+        item = build_moodboard_collage(
+            brand_id=proj.get("brand_id") or "ironhue",
+            image_paths=req.image_paths,
+            project_id=project_id,
+            layout=req.layout,
+            ratio=req.ratio,
+            gap_px=req.gap_px,
+            outer_pad_px=req.outer_pad_px,
+            bg_color=req.bg_color,
+            grade_preset=req.grade_preset,
+            center_mark=req.center_mark,
+            label=req.label,
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+    with _edit_project(project_id) as p2:
+        p2.setdefault("i2i_images", []).insert(0, item)
+        picks = p2.setdefault("visual_picks", {})
+        if req.set_as_cover or not picks.get("post45_bg"):
+            picks["post45_bg"] = item["abs_path"]
+        if req.set_as_cover:
+            picks["cover_bg"] = item["abs_path"]
+    return {"ok": True, "item": item}
+
+
+@app.post("/api/brands/{brand_id}/highlights_kit")
+def api_generate_highlights_kit(brand_id: str, req: HighlightsKitReq):
+    brand = load_brand(brand_id)
+    try:
+        res = generate_highlights_kit(brand_id=brand["id"], titles=req.titles, style=req.style)
+    except Exception as e:
+        raise HTTPException(500, str(e))
+    # Persist latest highlights kit metadata onto brand JSON so Brand Kit remembers it
+    brand["highlights_kit"] = {
+        "style": res["style"],
+        "titles": [x["title"] for x in res["items"] if x["kind"] == "highlight"],
+        "kit_dir": res["kit_dir"],
+        "zip_path": res["zip_path"],
+        "zip_size_mb": res["zip_size_mb"],
+        "items": res["items"],
+        "generated_at": res["generated_at"],
+    }
+    save_brand(brand)
+    return res
+
+
+@app.post("/api/brands/{brand_id}/grid_reorder")
+def api_grid_reorder(brand_id: str, req: GridReorderReq):
+    """Persist custom Instagram 3-column grid ordering (and optionally swap scheduled dates)."""
+    ordered_ids = [pid for pid in (req.project_ids or []) if pid]
+    if not ordered_ids:
+        raise HTTPException(400, "排布列表不能为空")
+    with PROJECT_LOCK:
+        loaded = []
+        for pid in ordered_ids:
+            p = load_project(pid)
+            if p and p.get("brand_id") == brand_id:
+                loaded.append(p)
+        if not loaded:
+            raise HTTPException(404, "未找到匹配的内容计划")
+        # Assign explicit grid_order (0 = top-left newest post in IG grid)
+        if req.swap_dates:
+            # Keep existing date pool sorted newest-first so top-left gets latest scheduled date
+            dates_pool = sorted([p.get("scheduled_date") or "" for p in loaded if p.get("scheduled_date")], reverse=True)
+            d_idx = 0
+            for idx, p in enumerate(loaded):
+                p["grid_order"] = idx
+                if p.get("scheduled_date") and d_idx < len(dates_pool):
+                    p["scheduled_date"] = dates_pool[d_idx]
+                    d_idx += 1
+                save_project(p)
+        else:
+            for idx, p in enumerate(loaded):
+                p["grid_order"] = idx
+                save_project(p)
+    return {"ok": True, "count": len(loaded), "projects": list_projects(brand_id=brand_id)}

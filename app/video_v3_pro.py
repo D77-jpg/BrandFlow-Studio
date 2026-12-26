@@ -196,6 +196,8 @@ def render_v3_pro_video(
     ribbon_colors: list[str] | None = None,
     ambient_style: str = "industrial",
     shared_sr_dirs: dict[str, Path] | None = None,
+    video_style: str = "studio_proof",
+    show_subtitles: bool = True,
 ) -> dict[str, Any]:
     """
     Build a complete 9:16 V3 Broadcast Pro video + optional 12s WhatsApp cut + 12-frame visual check sheet.
@@ -215,8 +217,9 @@ def render_v3_pro_video(
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
 
+        quiet_mode = (video_style == "quiet_film")
         for sc in scenes:
-            if sc.get("hide_header"):
+            if sc.get("hide_header") or quiet_mode:
                 sc["overlay_png"] = None
                 continue
             html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
@@ -246,7 +249,23 @@ def render_v3_pro_video(
         outro_logo_markup = logo_outro_svg or logo_white_svg
         rc = ribbon_colors if (ribbon_colors and len(ribbon_colors) >= 2) else ["#C8102E", "#0052B4", "#F0B400", "#168A45"]
         ribbon_divs = "".join(f'<div style="background:{c}"></div>' for c in rc[:4])
-        end_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
+        if quiet_mode:
+            end_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
+        *{{box-sizing:border-box;margin:0;padding:0}}
+        html,body{{width:1080px;height:1920px;background:transparent;font-family:'Georgia','Times New Roman',serif;overflow:hidden}}
+        .dim{{position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(14,16,20,0.48) 0%,rgba(10,12,16,0.78) 100%)}}
+        .box{{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 96px}}
+        .logo{{width:380px;max-height:240px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 8px 28px rgba(0,0,0,0.55))}}
+        .logo svg{{display:block;max-width:100%;max-height:240px;width:auto;height:auto}}
+        .t2{{margin-top:34px;font-family:'Montserrat','Segoe UI',sans-serif;font-size:20px;font-weight:500;letter-spacing:5px;color:rgba(255,255,255,0.84);text-transform:uppercase}}
+        </style></head><body>
+        <div class="dim"></div>
+        <div class="box">
+          <div class="logo">{outro_logo_markup}</div>
+          <div class="t2">{brand_domain}</div>
+        </div></body></html>"""
+        else:
+            end_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
         *{{box-sizing:border-box;margin:0;padding:0}}
         html,body{{width:1080px;height:1920px;background:transparent;font-family:'Montserrat','Segoe UI','Arial Black',sans-serif;overflow:hidden}}
         .dim{{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(12,14,18,0.72) 0%,rgba(10,12,16,0.92) 100%)}}
@@ -491,8 +510,13 @@ def render_v3_pro_video(
         if we > ws + 0.04 and ws < fade_start - 0.35:
             clean_events.append(f"Dialogue: 0,{_ass_ts(ws)},{_ass_ts(we)},Cap,,0,0,0,,{txt}")
 
+    ass_style_line = (
+        "Style: Cap,Georgia,38,&H00FFFFFF&,&H00FFFFFF&,&H600D0F14&,&H40000000&,0,0,0,0,100,100,1.2,0,1,2.2,1.5,2,72,72,495,1"
+        if quiet_mode
+        else "Style: Cap,Arial Black,58,&H00FFFFFF&,&H00FFFFFF&,&H000D0F14&,&H90000000&,-1,0,0,0,100,100,1,0,1,5.0,3.0,2,56,56,515,1"
+    )
     ass_path = work_dir / "captions_v3_final.ass"
-    ass_header = """[Script Info]
+    ass_header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
 PlayResY: 1920
@@ -500,20 +524,21 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Arial Black,58,&H00FFFFFF&,&H00FFFFFF&,&H000D0F14&,&H90000000&,-1,0,0,0,100,100,1,0,1,5.0,3.0,2,56,56,515,1
+{ass_style_line}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
-    ass_path.write_text(ass_header + "\n".join(clean_events) + "\n", encoding="utf-8")
+    ass_path.write_text(ass_header + ("\n".join(clean_events) + "\n" if show_subtitles else ""), encoding="utf-8")
 
     # 6. Final broadcast mux (Anti-compression social Rec.709 VBV profile: prevents IG/FB/Metricool heavy re-encoding)
     out_main_mp4.parent.mkdir(parents=True, exist_ok=True)
     ass_esc = str(ass_path).replace("\\", "/").replace(":", r"\:")
+    vf_final = f"ass='{ass_esc}',format=yuv420p" if (show_subtitles and clean_events) else "format=yuv420p"
     _run([
         "ffmpeg", "-y", "-v", "error",
         "-i", str(merged_silent), "-i", str(mixed_wav),
-        "-vf", f"ass='{ass_esc}',format=yuv420p",
+        "-vf", vf_final,
         "-map", "0:v:0", "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "slow", "-crf", "18",
         "-maxrate", "6000k", "-bufsize", "12000k",
@@ -619,6 +644,8 @@ def build_project_v3_pro(
     voiceover_lines: list[str] | None = None,
     outro_headline: str | None = None,
     outro_sub: str | None = None,
+    video_style: str = "studio_proof",
+    show_subtitles: bool = True,
     progress_cb=None,
 ) -> dict[str, Any]:
     """
@@ -737,6 +764,8 @@ def build_project_v3_pro(
         logo_outro_svg=brand.get("theme", {}).get("logo_vertical_white_svg") or svgs["white"],
         ribbon_colors=brand.get("theme", {}).get("ribbon_colors"),
         ambient_style=amb_style,
+        video_style=video_style,
+        show_subtitles=show_subtitles,
     )
 
     if progress_cb:

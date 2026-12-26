@@ -90,21 +90,33 @@ def export_release_package(
     f_45_src = Path(visuals_map["post_4x5"])
     f_169_src = Path(visuals_map["cover_16x9"])
     f_bonus_src = Path(visuals_map["bonus_4x5"]) if visuals_map.get("bonus_4x5") else None
+    f_ig_clean_cover_src = Path(visuals_map["ig_clean_cover_9x16"]) if visuals_map.get("ig_clean_cover_9x16") else None
+    f_ig_clean_45_src = Path(visuals_map["ig_clean_post_4x5"]) if visuals_map.get("ig_clean_post_4x5") else None
 
     pin_arc_name = f_pin_src.name
     f_reel = d_robot / "FINAL_02_reel_9x16_1080x1920.mp4"
     f_cover = d_robot / "FINAL_03_cover_1080x1920.jpg"
     f_pin = d_robot / pin_arc_name
     f_45 = d_robot / "FINAL_01_post_4x5_1080x1350.jpg"
+    f_ig_cover = f_cover
+    f_ig_cover_arc = "FINAL_03_cover_1080x1920.jpg"
+    f_ig_clean_45 = None
 
     shutil.copy2(f_reel_src, f_reel)
     shutil.copy2(f_cover_src, f_cover)
     shutil.copy2(f_pin_src, f_pin)
     shutil.copy2(f_45_src, f_45)
+    if f_ig_clean_cover_src and f_ig_clean_cover_src.is_file():
+        f_ig_cover = d_robot / "IG_CLEAN_cover_1080x1920.jpg"
+        f_ig_cover_arc = "IG_CLEAN_cover_1080x1920.jpg"
+        shutil.copy2(f_ig_clean_cover_src, f_ig_cover)
+    if f_ig_clean_45_src and f_ig_clean_45_src.is_file():
+        f_ig_clean_45 = d_robot / "IG_CLEAN_post_4x5_1080x1350.jpg"
+        shutil.copy2(f_ig_clean_45_src, f_ig_clean_45)
 
     shutil.copy2(f_reel, plat_dirs["ig"] / "今天发_视频.mp4")
-    shutil.copy2(f_cover, plat_dirs["ig"] / "今天发_封面.jpg")
-    shutil.copy2(f_45, plat_dirs["ig"] / "拓展衍生素材" / "4比5主图.jpg")
+    shutil.copy2(f_ig_cover, plat_dirs["ig"] / "今天发_封面.jpg")
+    shutil.copy2(f_ig_clean_45 or f_45, plat_dirs["ig"] / "拓展衍生素材" / "4比5主图.jpg")
     if f_bonus_src and f_bonus_src.exists():
         shutil.copy2(f_bonus_src, plat_dirs["ig"] / "拓展衍生素材" / "4比5扩展单图.jpg")
 
@@ -204,7 +216,7 @@ def export_release_package(
 
     # Dynamically assemble active platform job entries based on Brand Kit settings
     all_posts_map = {
-        "instagram": {"platform": "instagram", "post_type": "reel", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "cover_file": "FINAL_03_cover_1080x1920.jpg", "caption": ig_c, "first_comment": ig_comment},
+        "instagram": {"platform": "instagram", "post_type": "reel", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "cover_file": f_ig_cover_arc, "caption": ig_c, "first_comment": ig_comment},
         "facebook": {"platform": "facebook", "post_type": "reel", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "caption": fb_c},
         "threads": {"platform": "threads", "post_type": "video", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "caption": th_c},
         "youtube": {"platform": "youtube", "post_type": "short", "media_file": "FINAL_02_reel_9x16_1080x1920.mp4", "thumbnail_file": "FINAL_03_cover_1080x1920.jpg", "title": yt_t, "description": yt_d, "manual_pinned_comment": yt_p},
@@ -229,7 +241,7 @@ def export_release_package(
     plat_lines = []
     for p in active_plats:
         if p == "instagram":
-            plat_lines.append("   - Instagram Reels：FINAL_02_reel_9x16_1080x1920.mp4 + 封面 FINAL_03_cover_1080x1920.jpg + JSON 里的 caption")
+            plat_lines.append(f"   - Instagram Reels：FINAL_02_reel_9x16_1080x1920.mp4 + 封面 {f_ig_cover_arc} + JSON 里的 caption")
         elif p == "facebook":
             plat_lines.append("   - Facebook Reels：FINAL_02_reel_9x16_1080x1920.mp4 + JSON 里的 caption")
         elif p == "threads":
@@ -265,6 +277,10 @@ def export_release_package(
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         zf.write(f_reel, arcname="FINAL_02_reel_9x16_1080x1920.mp4")
         zf.write(f_cover, arcname="FINAL_03_cover_1080x1920.jpg")
+        if f_ig_cover != f_cover and f_ig_cover.is_file():
+            zf.write(f_ig_cover, arcname=f_ig_cover_arc)
+        if f_ig_clean_45 and f_ig_clean_45.is_file():
+            zf.write(f_ig_clean_45, arcname="IG_CLEAN_post_4x5_1080x1350.jpg")
         zf.write(f_pin, arcname=pin_arc_name)
         if "linkedin" in active_plats:
             zf.write(f_45, arcname="FINAL_01_post_4x5_1080x1350.jpg")

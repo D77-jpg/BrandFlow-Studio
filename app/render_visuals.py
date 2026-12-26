@@ -6,10 +6,36 @@ from urllib.parse import quote
 from PIL import Image, ImageEnhance
 from playwright.sync_api import sync_playwright
 
+from app.photo_retouch import COLOR_GRADE_PRESETS, _apply_photo_grade
 from app.settings import CACHE_DIR, get_brand_svgs, load_brand
 
 
-def _img_uri(path_str: str, enhance_action: bool = False, for_browser_preview: bool = False) -> str:
+def _resolve_aesthetic(project: Dict[str, Any], brand: Dict[str, Any]) -> str:
+    explicit = (project.get("aesthetic_preset") or brand.get("aesthetic_preset") or "").strip()
+    if explicit in ("editorial_minimal", "studio_proof", "editorial_card"):
+        return explicit
+    ind = (brand.get("industry") or "").lower()
+    if ind in ("luxury_packaging", "art_studio", "fashion", "beauty", "home"):
+        return "editorial_minimal"
+    return "studio_proof"
+
+
+def _grade_css_filter(grade_preset: str) -> str:
+    if not grade_preset or grade_preset == "original":
+        return ""
+    preset = next((p for p in COLOR_GRADE_PRESETS if p["id"] == grade_preset), None)
+    if not preset:
+        return ""
+    bri = float(preset.get("brightness", 1.0))
+    con = float(preset.get("contrast", 1.0))
+    sat = float(preset.get("saturation", 1.0))
+    warm = float(preset.get("warmth", 0.0))
+    sepia = max(0.0, min(0.32, warm * 0.65)) if warm > 0 else 0.0
+    hue = f" hue-rotate({int(warm * 14)}deg)" if warm < -0.05 else ""
+    return f"filter: brightness({bri:.2f}) contrast({con:.2f}) saturate({sat:.2f}) sepia({sepia:.2f}){hue};"
+
+
+def _img_uri(path_str: str, enhance_action: bool = False, for_browser_preview: bool = False, grade_preset: str = "original") -> str:
     if not path_str:
         return ""
     p = Path(path_str)
@@ -17,12 +43,24 @@ def _img_uri(path_str: str, enhance_action: bool = False, for_browser_preview: b
         return ""
     if for_browser_preview:
         return f"/api/file?path={quote(str(p))}"
-    if enhance_action:
+    preset = next((x for x in COLOR_GRADE_PRESETS if x["id"] == grade_preset), None) if grade_preset and grade_preset != "original" else None
+    if preset or enhance_action:
         im = Image.open(p).convert("RGB")
-        im = ImageEnhance.Contrast(im).enhance(1.08)
-        im = ImageEnhance.Color(im).enhance(1.06)
-        im = ImageEnhance.Sharpness(im).enhance(1.18)
-        tmp = CACHE_DIR / f"_enh_{p.stem}.jpg"
+        if preset:
+            im = _apply_photo_grade(
+                im,
+                flip_h=False,
+                brightness=float(preset.get("brightness", 1.0)),
+                contrast=float(preset.get("contrast", 1.0)),
+                saturation=float(preset.get("saturation", 1.0)),
+                sharpness=float(preset.get("sharpness", 1.1)),
+                warmth=float(preset.get("warmth", 0.0)),
+            )
+        elif enhance_action:
+            im = ImageEnhance.Contrast(im).enhance(1.08)
+            im = ImageEnhance.Color(im).enhance(1.06)
+            im = ImageEnhance.Sharpness(im).enhance(1.18)
+        tmp = CACHE_DIR / f"_enh_{p.stem}_{grade_preset or 'std'}.jpg"
         im.save(tmp, "JPEG", quality=94, subsampling=0)
         raw = tmp.read_bytes()
         tmp.unlink(missing_ok=True)
@@ -88,18 +126,92 @@ def build_slot_html(project: Dict[str, Any], slot: str, for_browser_preview: boo
 
     steps_parts = [s.strip() for s in (copy.get("cover_steps") or "PROCESS · QUALITY · CUSTOM · DIRECT").split("·") if s.strip()]
     steps_html = "<span>·</span>".join(_esc(s) for s in steps_parts)
+    aesthetic = _resolve_aesthetic(project, brand)
+    minimal_mark = (project.get("minimal_mark") or "center_logo").strip()
+    grade_preset = (project.get("grade_preset") or "original").strip()
+    css_filter = _grade_css_filter(grade_preset) if for_browser_preview else ""
+
+    def _editorial_minimal_html(img_path: str, w: int, h: int, bg_pos: str, sub_line: str) -> str:
+        u = _img_uri(img_path, for_browser_preview=for_browser_preview, grade_preset=grade_preset)
+        bg_style = f"background-image: url('{u}');" if u else f"background: linear-gradient(160deg, #25272b, {dark});"
+        mark_block = ""
+        if minimal_mark == "center_logo":
+            mark_w = int(w * 0.42)
+            mark_block = (
+                f'<div class="center-scrim"></div>'
+                f'<div class="center-mark logo-svg" style="width:{mark_w}px">{logo_white}</div>'
+            )
+        elif minimal_mark == "subtle_caption":
+            mark_block = (
+                f'<div class="soft-foot-grad"></div>'
+                f'<div class="soft-foot">'
+                f'  <div class="soft-line">{_esc(sub_line)}</div>'
+                f'  <div class="soft-brand">{_esc(bname.upper())}</div>'
+                f'</div>'
+            )
+        return f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
+.canvas {{ position: relative; width: {w}px; height: {h}px; overflow: hidden; background: {dark}; }}
+.bg {{ position: absolute; inset: 0; {bg_style} background-size: cover; background-position: {bg_pos}; {css_filter} }}
+.center-scrim {{ position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(12,14,18,0.28) 0%, rgba(12,14,18,0) 56%); }}
+.center-mark {{ position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.94; filter: drop-shadow(0 6px 24px rgba(0,0,0,0.42)); }}
+.soft-foot-grad {{ position: absolute; bottom: 0; left: 0; right: 0; height: {int(h*0.24)}px; background: linear-gradient(0deg, rgba(12,14,18,0.58) 0%, rgba(12,14,18,0) 100%); }}
+.soft-foot {{ position: absolute; bottom: {int(h*0.045)}px; left: 64px; right: 64px; display: flex; justify-content: space-between; align-items: baseline; font-family: 'Georgia', 'Times New Roman', serif; color: rgba(255,255,255,0.92); }}
+.soft-line {{ font-size: 26px; font-weight: 400; letter-spacing: 1.4px; text-shadow: 0 2px 12px rgba(0,0,0,0.55); }}
+.soft-brand {{ font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 4px; opacity: 0.85; }}
+</style></head><body><div class="canvas"><div class="bg"></div>{mark_block}</div></body></html>"""
+
+    def _editorial_card_html(img_path: str, w: int, h: int, bg_pos: str, kicker: str, headline: str, sub: str) -> str:
+        u = _img_uri(img_path, for_browser_preview=for_browser_preview, grade_preset=grade_preset)
+        bg_style = f"background-image: url('{u}');" if u else f"background: radial-gradient(circle at 50% 45%, #232a26, {dark});"
+        h_size = 70 if w == 1080 and h == 1920 else 58
+        return f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
+.canvas {{ position: relative; width: {w}px; height: {h}px; overflow: hidden; background: {dark}; }}
+.bg {{ position: absolute; inset: 0; {bg_style} background-size: cover; background-position: {bg_pos}; {css_filter} }}
+.veil {{ position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(12,14,18,0.52) 0%, rgba(12,14,18,0.68) 100%); }}
+.center {{ position: absolute; inset: 120px 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #FFFFFF; }}
+.logo-svg {{ width: 170px; opacity: 0.92; margin-bottom: 42px; filter: drop-shadow(0 4px 16px rgba(0,0,0,0.45)); }}
+.kicker {{ font-family: 'Montserrat', sans-serif; font-size: 18px; font-weight: 600; letter-spacing: 5px; color: rgba(255,255,255,0.82); text-transform: uppercase; margin-bottom: 24px; }}
+.h1 {{ font-family: 'Georgia', 'Times New Roman', serif; font-size: {h_size}px; font-weight: 400; line-height: 1.14; letter-spacing: 1px; color: #FFFFFF; text-shadow: 0 6px 28px rgba(0,0,0,0.45); }}
+.rule {{ width: 52px; height: 2px; background: rgba(255,255,255,0.65); margin: 30px 0 26px; }}
+.sub {{ font-family: 'Montserrat', sans-serif; font-size: 21px; font-weight: 500; letter-spacing: 2.2px; color: rgba(255,255,255,0.88); line-height: 1.5; max-width: 780px; text-transform: uppercase; }}
+.foot {{ position: absolute; bottom: 64px; left: 0; right: 0; text-align: center; font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 4px; color: rgba(255,255,255,0.72); text-transform: uppercase; }}
+</style></head><body><div class="canvas"><div class="bg"></div><div class="veil"></div>
+  <div class="center">
+    <div class="logo-svg">{logo_white}</div>
+    <div class="kicker">{_esc(kicker)}</div>
+    <div class="h1">{_esc(headline)}</div>
+    <div class="rule"></div>
+    <div class="sub">{_esc(sub)}</div>
+  </div>
+  <div class="foot">{_esc(domain_short)}</div>
+</div></body></html>"""
+
+    if slot == "ig_clean_cover_9x16":
+        return _editorial_minimal_html(cover_bg_path, 1080, 1920, cover_pos, copy.get("cover_kicker") or bname), 1080, 1920
+
+    if slot == "ig_clean_post_4x5":
+        return _editorial_minimal_html(post45_bg_path, 1080, 1350, "center 48%", copy.get("post45_sub") or bname), 1080, 1350
 
     if slot == "cover_9x16":
-        u_cover = _img_uri(cover_bg_path, enhance_action=not for_browser_preview, for_browser_preview=for_browser_preview)
+        if aesthetic == "editorial_minimal":
+            return _editorial_minimal_html(cover_bg_path, 1080, 1920, cover_pos, copy.get("cover_kicker") or bname), 1080, 1920
+        if aesthetic == "editorial_card":
+            return _editorial_card_html(
+                cover_bg_path, 1080, 1920, cover_pos,
+                copy.get("cover_kicker") or bname,
+                copy.get("cover_headline") or bname,
+                copy.get("cover_steps") or copy.get("cover_badge") or domain_short,
+            ), 1080, 1920
+        u_cover = _img_uri(cover_bg_path, enhance_action=not for_browser_preview, for_browser_preview=for_browser_preview, grade_preset=grade_preset)
         bg_style = f"background-image: url('{u_cover}');" if u_cover else f"background: radial-gradient(circle at 50% 60%, #2a303b, {dark});"
         html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
 .canvas {{ position: relative; width: 1080px; height: 1920px; overflow: hidden; background: {dark}; }}
-.bg {{ position: absolute; inset: 0; {bg_style} background-size: cover; background-position: {cover_pos}; transform: scale(1.02); }}
+.bg {{ position: absolute; inset: 0; {bg_style} background-size: cover; background-position: {cover_pos}; transform: scale(1.02); {css_filter} }}
 .vignette {{ position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,14,18,0.82) 0%, rgba(12,14,18,0.56) 28%, rgba(12,14,18,0.12) 52%, rgba(12,14,18,0.08) 76%, rgba(12,14,18,0.48) 100%); }}
-.top-brand {{ position: absolute; top: 150px; left: 68px; right: 68px; display: flex; align-items: center; justify-content: space-between; }}
+.top-brand {{ position: absolute; top: 236px; left: 108px; right: 108px; display: flex; align-items: center; justify-content: space-between; }}
 .top-brand .logo-svg {{ width: 175px; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.65)); }}
 .top-tag {{ font-size: 20px; font-weight: 700; letter-spacing: 3px; color: rgba(255,255,255,0.9); text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }}
-.hero-type {{ position: absolute; top: 445px; left: 68px; right: 68px; }}
+.hero-type {{ position: absolute; top: 485px; left: 108px; right: 108px; }}
 .kicker {{ display: inline-flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; letter-spacing: 3.5px; color: #FFFFFF; text-transform: uppercase; margin-bottom: 18px; text-shadow: 0 3px 14px rgba(0,0,0,0.85); }}
 .kicker::before {{ content: ''; width: 38px; height: 5px; background: {accent}; display: inline-block; }}
 .h1-line1 {{ font-size: 94px; font-weight: 900; line-height: 0.98; letter-spacing: -2px; color: #FFFFFF; text-transform: uppercase; text-shadow: 0 10px 30px rgba(0,0,0,0.78), 0 2px 6px rgba(0,0,0,0.9); }}
@@ -152,11 +264,20 @@ def build_slot_html(project: Dict[str, Any], slot: str, for_browser_preview: boo
         return html, 1000, 1500
 
     if slot == "post_4x5":
-        u_45 = _img_uri(post45_bg_path, for_browser_preview=for_browser_preview)
+        if aesthetic == "editorial_minimal":
+            return _editorial_minimal_html(post45_bg_path, 1080, 1350, "center 48%", copy.get("post45_sub") or bname), 1080, 1350
+        if aesthetic == "editorial_card":
+            return _editorial_card_html(
+                post45_bg_path, 1080, 1350, "center 48%",
+                copy.get("cover_kicker") or bname,
+                copy.get("post45_headline") or copy.get("cover_headline") or bname,
+                copy.get("post45_sub") or domain_short,
+            ), 1080, 1350
+        u_45 = _img_uri(post45_bg_path, for_browser_preview=for_browser_preview, grade_preset=grade_preset)
         bg_style = f"background-image: url('{u_45}');" if u_45 else f"background: linear-gradient(155deg, #252b34, {dark});"
         html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{COMMON_CSS}
 .canvas {{ position: relative; width: 1080px; height: 1350px; overflow: hidden; background: {dark}; }}
-.bg {{ position: absolute; inset: 0; {bg_style} background-size: cover; background-position: center 45%; }}
+.bg {{ position: absolute; inset: 0; {bg_style} background-size: cover; background-position: center 45%; {css_filter} }}
 .bot-grad {{ position: absolute; bottom: 0; left: 0; right: 0; height: 390px; background: linear-gradient(0deg, rgba(10,12,16,0.92) 0%, rgba(10,12,16,0.52) 55%, rgba(10,12,16,0) 100%); }}
 .top-grad {{ position: absolute; top: 0; left: 0; right: 0; height: 180px; background: linear-gradient(180deg, rgba(10,12,16,0.65) 0%, rgba(10,12,16,0) 100%); }}
 .top-bar {{ position: absolute; top: 44px; left: 54px; right: 54px; display: flex; align-items: center; justify-content: space-between; }}
@@ -295,6 +416,12 @@ def render_all_visuals(project: Dict[str, Any], out_dir: Path, progress_cb=None)
         ("post_4x5", out_dir / "FINAL_01_post_4x5_1080x1350.jpg"),
         ("cover_16x9", out_dir / "COVER_16x9_1920x1080.jpg"),
     ]
+    # Dual-track IG Editorial Clean outputs (always generated when enabled or when editorial_minimal is active)
+    brand = load_brand(project.get("brand_id") or "ironhue")
+    aesthetic = _resolve_aesthetic(project, brand)
+    if project.get("dual_track_ig_clean") or aesthetic == "editorial_minimal":
+        slots.append(("ig_clean_cover_9x16", out_dir / "IG_CLEAN_cover_1080x1920.jpg"))
+        slots.append(("ig_clean_post_4x5", out_dir / "IG_CLEAN_post_4x5_1080x1350.jpg"))
     if picks.get("bonus45_bg") or len(fallback_imgs) >= 3:
         slots.append(("bonus_4x5", out_dir / "BONUS_02_4x5_1080x1350.jpg"))
     for i in range(1, 5):

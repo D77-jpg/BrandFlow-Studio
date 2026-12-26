@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from fastapi import HTTPException
 from PIL import Image
 
-from app import crawler_engine, exporter, main, public_relay, settings, vault_index, video_v3_pro
+from app import crawler_engine, editorial_studio, exporter, main, public_relay, render_visuals, settings, vault_index, video_v3_pro
 
 
 class WorkflowTests(unittest.TestCase):
@@ -171,3 +171,134 @@ class WorkflowTests(unittest.TestCase):
                     self.assertIn("不要发布", result["grok_prompt"])
             manifest = public_relay._synthesize_job_from_project(self.project, self.brand, {})
             self.assertEqual(set(manifest["platforms"]), {"instagram", "youtube_shorts"} if active else set())
+
+    def test_v32_moodboard_collage_layouts_and_bw_grade(self):
+        self.override(editorial_studio, "load_brand", lambda *a: self.brand)
+        imgs = []
+        for idx, color in enumerate([(180, 40, 40), (40, 160, 60), (40, 80, 190)]):
+            p = self.root / f"tile_{idx}.jpg"
+            Image.new("RGB", (600, 600), color=color).save(p)
+            imgs.append(str(p))
+
+        item_3x3 = editorial_studio.build_moodboard_collage(
+            brand_id="trial",
+            image_paths=imgs,
+            project_id=self.pid,
+            layout="3x3",
+            ratio="4:5",
+            gap_px=8,
+            grade_preset="editorial_bw",
+            center_mark=False,
+        )
+        out_path = Path(item_3x3["abs_path"])
+        self.assertTrue(out_path.is_file())
+        with Image.open(out_path) as im:
+            self.assertEqual(im.size, (1080, 1350))
+            # Editorial B&W should make pixel channels nearly identical (achromatic)
+            r, g, b = im.getpixel((100, 100))
+            self.assertLessEqual(max(abs(r - g), abs(g - b)), 4)
+
+        item_12 = editorial_studio.build_moodboard_collage(
+            brand_id="trial",
+            image_paths=imgs,
+            project_id=self.pid,
+            layout="1+2",
+            ratio="1:1",
+            gap_px=12,
+            grade_preset="warm_ivory",
+            center_mark=False,
+        )
+        with Image.open(item_12["abs_path"]) as im2:
+            self.assertEqual(im2.size, (1080, 1080))
+
+    def test_v32_highlights_kit_and_crc_zip(self):
+        self.override(editorial_studio, "load_brand", lambda *a: self.brand)
+        res = editorial_studio.generate_highlights_kit(
+            brand_id="trial",
+            titles=["Factory", "Fabrics", "OEM"],
+            style="minimal_light",
+        )
+        self.assertEqual(res["count"], 4)  # 1 avatar + 3 highlights
+        for it in res["items"]:
+            p = Path(it["abs_path"])
+            self.assertTrue(p.is_file())
+            with Image.open(p) as im:
+                self.assertEqual(im.size, (1080, 1080))
+        with zipfile.ZipFile(res["zip_path"]) as zf:
+            self.assertIsNone(zf.testzip())
+            self.assertEqual(len(zf.namelist()), 4)
+
+    def test_v32_aesthetic_presets_and_dual_track_export(self):
+        self.override(render_visuals, "load_brand", lambda *a: self.brand)
+        self.override(exporter, "load_brand", lambda *a: self.brand)
+        self.override(exporter, "build_jianying_draft", Mock(return_value={"draft_dir": "fixture"}))
+        bg = self.root / "bg.jpg"
+        Image.new("RGB", (1080, 1920), color=(90, 80, 70)).save(bg)
+        self.project["visual_picks"]["cover_bg"] = str(bg)
+        self.project["visual_picks"]["post45_bg"] = str(bg)
+        self.project["aesthetic_preset"] = "editorial_minimal"
+        self.project["minimal_mark"] = "none"
+        self.project["grade_preset"] = "warm_ivory"
+        self.project["dual_track_ig_clean"] = True
+
+        html_min, w, h = render_visuals.build_slot_html(self.project, "cover_9x16", for_browser_preview=True)
+        self.assertEqual((w, h), (1080, 1920))
+        self.assertNotIn("cover-top", html_min)
+        self.assertIn("sepia(", html_min)
+
+        html_clean, cw, ch = render_visuals.build_slot_html(self.project, "ig_clean_cover_9x16", for_browser_preview=True)
+        self.assertEqual((cw, ch), (1080, 1920))
+        self.assertNotIn("cover-top", html_clean)
+
+        self.project["aesthetic_preset"] = "editorial_card"
+        html_card, _, _ = render_visuals.build_slot_html(self.project, "post_4x5", for_browser_preview=True)
+        self.assertIn("Georgia", html_card)
+
+        # Verify dual-track exporter routes IG to IG_CLEAN_cover and YouTube to standard cover
+        video = self.root / "v.mp4"
+        video.touch()
+        track = self.root / "a.wav"
+        track.touch()
+        visuals = {}
+        for slot in ("cover_9x16", "cover_16x9", "pin_2x3", "post_4x5", "ig_clean_cover_9x16", "ig_clean_post_4x5"):
+            fp = self.root / f"{slot}.jpg"
+            Image.new("RGB", (64, 64)).save(fp)
+            visuals[slot] = str(fp)
+        res = exporter.export_release_package(
+            self.project,
+            visuals,
+            {"main_9x16": {"file": str(video)}, "whatsapp_12s": {"file": str(video)}, "audio_main_wav": str(track)},
+            self.root,
+        )
+        with zipfile.ZipFile(res["zip_path"]) as zf:
+            self.assertIsNone(zf.testzip())
+            names = zf.namelist()
+            self.assertIn("IG_CLEAN_cover_1080x1920.jpg", names)
+            job = json.loads(zf.read("publish_job_post01.json"))
+            ig_post = next(p for p in job["posts"] if p["platform"] == "instagram")
+            yt_post = next(p for p in job["posts"] if p["platform"] == "youtube")
+            self.assertEqual(ig_post["cover_file"], "IG_CLEAN_cover_1080x1920.jpg")
+            self.assertEqual(yt_post["thumbnail_file"], "FINAL_03_cover_1080x1920.jpg")
+            self.assertIn("IG_CLEAN_cover_1080x1920.jpg", res["grok_prompt"])
+
+    def test_v32_grid_reorder_and_aesthetic_patch(self):
+        p2 = settings.save_project(settings.default_project_payload(
+            brand_id="trial", issue_no=2, title_cn="Second Issue", scheduled_date="2026-12-28",
+        ))
+        self.project["scheduled_date"] = "2026-12-20"
+        settings.save_project(self.project)
+        out = main.api_grid_reorder("trial", main.GridReorderReq(project_ids=[self.pid, p2["id"]], swap_dates=True))
+        self.assertTrue(out["ok"])
+        reloaded1 = settings.load_project(self.pid)
+        reloaded2 = settings.load_project(p2["id"])
+        self.assertEqual(reloaded1["grid_order"], 0)
+        self.assertEqual(reloaded2["grid_order"], 1)
+        self.assertEqual(reloaded1["scheduled_date"], "2026-12-28")
+        self.assertEqual(reloaded2["scheduled_date"], "2026-12-20")
+
+        patched = main.api_patch_project_aesthetic(
+            self.pid,
+            main.AestheticPatchReq(aesthetic_preset="editorial_minimal", minimal_mark="center_logo", grade_preset="editorial_bw"),
+        )
+        self.assertEqual(patched["aesthetic_preset"], "editorial_minimal")
+        self.assertEqual(patched["grade_preset"], "editorial_bw")

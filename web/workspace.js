@@ -274,6 +274,9 @@ function renderProjectViews() {
   renderKanban();
   renderCalendar();
   renderTable();
+  if (typeof OVERVIEW_MODE !== 'undefined' && OVERVIEW_MODE === 'iggrid') {
+    renderIgFeedGridPlanner();
+  }
 }
 byId('stageFilters').onclick = e => {
   const filter = e.target.closest('[data-status]');
@@ -570,3 +573,255 @@ document.addEventListener('input', e => {
   if (e.target && e.target.tagName === 'TEXTAREA') autoSizeTextarea(e.target);
 });
 window.addEventListener('resize', () => autoSizeAllTextareas());
+
+// ==================== V3.2 INSTAGRAM 3-COLUMN FEED GRID PLANNER ====================
+let IG_GRID_DRAG_ID = null;
+
+function _sortedIgGridProjects() {
+  const list = [...PROJECTS];
+  const hasExplicit = list.some(p => Number.isFinite(p.grid_order));
+  return list.sort((a, b) => {
+    if (hasExplicit) {
+      const oa = Number.isFinite(a.grid_order) ? a.grid_order : 9999;
+      const ob = Number.isFinite(b.grid_order) ? b.grid_order : 9999;
+      if (oa !== ob) return oa - ob;
+    }
+    const da = a.scheduled_date || '';
+    const db = b.scheduled_date || '';
+    if (da !== db) return db.localeCompare(da);
+    return (b.issue_no || 0) - (a.issue_no || 0);
+  });
+}
+
+function _igGridBrandDefaultAesthetic() {
+  const b = ACTIVE_BRAND || {};
+  if (b.aesthetic_preset) return b.aesthetic_preset;
+  if (b.id === 'genesis' || b.id === 'velaturo') return 'editorial_minimal';
+  return 'studio_proof';
+}
+
+function renderIgFeedGridPlanner() {
+  const host = byId('ovModeIgGrid');
+  if (!host || !ACTIVE_BRAND) return;
+  const b = ACTIVE_BRAND;
+  const items = _sortedIgGridProjects();
+  const defaultAe = _igGridBrandDefaultAesthetic();
+  const handle = (b.social_handle || b.id || 'brand').replace(/^@/, '');
+  const domain = (b.website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
+
+  // Highlight circles: use generated Highlights Kit covers if present, else clean brand monogram rings
+  const kitItems = (b.highlights_kit?.items || []).filter(x => x.kind === 'highlight');
+  const avatarItem = (b.highlights_kit?.items || []).find(x => x.kind === 'avatar');
+  const fallbackTitles = Array.isArray(META?.default_highlights)
+    ? META.default_highlights
+    : (META?.default_highlights?.[b.id] || ['Factory', 'Process', 'Catalog', 'OEM', 'Quality', 'FAQ']);
+  const hlCirclesHtml = kitItems.length
+    ? kitItems.slice(0, 7).map(it => `
+        <div class="igp-hl-item">
+          <div class="igp-hl-ring"><img src="${thumbUrl(it.abs_path)}" alt="${escapeHtml(it.title)}" /></div>
+          <span>${escapeHtml(it.title)}</span>
+        </div>`).join('')
+    : fallbackTitles.slice(0, 6).map(t => `
+        <div class="igp-hl-item">
+          <div class="igp-hl-ring placeholder">${escapeHtml((b.name || 'B').slice(0, 1).toUpperCase())}</div>
+          <span>${escapeHtml(t)}</span>
+        </div>`).join('');
+
+  const avatarHtml = avatarItem?.abs_path
+    ? `<img src="${thumbUrl(avatarItem.abs_path)}" alt="${escapeHtml(b.name)}" />`
+    : (typeof _buildBrandAvatar === 'function' ? _buildBrandAvatar(68, true) : escapeHtml((b.name || 'B').slice(0, 2)));
+
+  // Visual health telemetry
+  const total = items.length;
+  const minimalCount = items.filter(p => (p.aesthetic_preset || defaultAe) !== 'studio_proof').length;
+  const bwCount = items.filter(p => p.grade_preset === 'editorial_bw').length;
+  const minimalPct = total ? Math.round((minimalCount / total) * 100) : 0;
+  let maxHeavyStreak = 0, streak = 0;
+  for (const p of items) {
+    if ((p.aesthetic_preset || defaultAe) === 'studio_proof') {
+      streak++;
+      maxHeavyStreak = Math.max(maxHeavyStreak, streak);
+    } else {
+      streak = 0;
+    }
+  }
+  const hasKit = kitItems.length > 0;
+
+  const aeShort = { editorial_minimal: '极简', studio_proof: '纪实', editorial_card: '公告卡' };
+  const swapChkState = byId('igSwapDatesChk')?.checked ?? true;
+
+  const cellsHtml = items.map((p, idx) => {
+    const thumbPath = p.ig_grid_thumb || p.cover_thumb;
+    const ae = p.aesthetic_preset || defaultAe;
+    const isMinimal = ae !== 'studio_proof';
+    return `
+      <div class="igp-cell" draggable="true" data-pid="${escapeHtml(p.id)}" data-idx="${idx}"
+           ondragstart="onIgGridDragStart(event, '${escapeHtml(p.id)}')"
+           ondragover="onIgGridDragOver(event)"
+           ondragleave="onIgGridDragLeave(event)"
+           ondrop="onIgGridDrop(event, '${escapeHtml(p.id)}')"
+           ondragend="onIgGridDragEnd(event)">
+        ${thumbPath ? `<img src="${thumbUrl(thumbPath)}" loading="lazy" alt="" draggable="false" />`
+          : `<div class="igp-cell-empty">第 ${p.issue_no} 期</div>`}
+        <div class="igp-cell-top">
+          <span class="igp-pill ${isMinimal ? 'minimal' : 'proof'}">${aeShort[ae] || '标准'}</span>
+          ${p.has_video ? '<span class="igp-vid-mark" title="短视频">▶</span>' : ''}
+        </div>
+        <div class="igp-cell-hover">
+          <strong>第 ${p.issue_no} 期 · ${escapeHtml(p.title_cn || p.sku_code)}</strong>
+          <span>${escapeHtml(p.scheduled_date || '待排期')}</span>
+          <div class="igp-cell-actions">
+            <button type="button" class="btn btn-xs" onclick="event.stopPropagation();openProject('${escapeHtml(p.id)}', true)">编辑</button>
+            <button type="button" class="btn btn-xs" onclick="event.stopPropagation();quickSwitchGridAesthetic('${escapeHtml(p.id)}','${isMinimal ? 'studio_proof' : 'editorial_minimal'}')">${isMinimal ? '改纪实' : '改极简'}</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('') || `<div class="empty-state" style="grid-column:1/-1">暂无计划，点击右上角「新建」添加内容。</div>`;
+
+  host.innerHTML = `
+    <div class="igp-layout">
+      <div class="igp-phone-card glass">
+        <div class="igp-phone-head">
+          <div class="igp-profile-top">
+            <div class="igp-avatar">${avatarHtml}</div>
+            <div class="igp-profile-meta">
+              <div class="igp-handle-row">
+                <strong>${escapeHtml(handle)}</strong>
+                <span class="igp-verified" title="官方认证样式">✓</span>
+                <span class="igp-drag-hint">拖拽下方网格卡片即可调整主页视觉节奏</span>
+              </div>
+              <div class="igp-stats-row">
+                <span><b>${total}</b> 帖</span>
+                <span><b>${b.oem_only ? 'B2B OEM' : 'Official'}</b></span>
+                ${domain ? `<span class="igp-domain">${escapeHtml(domain)}</span>` : ''}
+              </div>
+              <div class="igp-bio">${escapeHtml(b.tagline || b.mission || '')}</div>
+            </div>
+          </div>
+          <div class="igp-hl-strip">${hlCirclesHtml}</div>
+        </div>
+        <div class="igp-grid-bar">
+          <span>3 列 4:5 主页仿真网格（左上角为最新帖）</span>
+          <label class="igp-swap-lbl">
+            <input type="checkbox" id="igSwapDatesChk" ${swapChkState ? 'checked' : ''} />
+            <span>拖拽换位时自动同步交换排期日期</span>
+          </label>
+        </div>
+        <div class="igp-grid-3col" id="igPlannerGrid">${cellsHtml}</div>
+      </div>
+
+      <aside class="igp-side">
+        <div class="card igp-health-card">
+          <div class="card-head">
+            <h2>主页视觉健康体检</h2>
+            <span class="status-tag ${maxHeavyStreak >= 3 ? 'st-pending_review' : 'st-approved'}">${maxHeavyStreak >= 3 ? '建议调优' : '节奏良好'}</span>
+          </div>
+          <div class="igp-metric-grid">
+            <div class="igp-metric">
+              <strong>${minimalPct}%</strong>
+              <span>极简画报占比</span>
+            </div>
+            <div class="igp-metric">
+              <strong>${bwCount}</strong>
+              <span>黑白质感穿插</span>
+            </div>
+            <div class="igp-metric">
+              <strong>${hasKit ? kitItems.length + ' 枚' : '未生成'}</strong>
+              <span>Highlights 圆标</span>
+            </div>
+          </div>
+          <ul class="igp-checklist">
+            <li class="${maxHeavyStreak >= 3 ? 'warn' : 'ok'}">
+              ${maxHeavyStreak >= 3
+                ? `检测到连续 ${maxHeavyStreak} 期为重字纪实封面，建议穿插极简纯图或 3×3 细节墙破除推销感。`
+                : '封面信息密度控制得当，未出现连续 3 期重海报堆叠。'}
+            </li>
+            <li class="${bwCount > 0 ? 'ok' : 'tip'}">
+              ${bwCount > 0
+                ? `已穿插 ${bwCount} 期杂志黑白质感图，主页高级感与层次明确。`
+                : '建议每 6–9 格穿插 1 张「杂志黑白」工艺特写或 3×3 细节拼图，参考 @bluesportswear 静奢节奏。'}
+            </li>
+            <li class="${hasKit ? 'ok' : 'tip'}">
+              ${hasKit
+                ? `已生成统一风格 Highlights 套件（${escapeHtml(b.highlights_kit.style)}），可直接上传至 IG 主页。`
+                : '尚未生成统一的头像与 Highlights 圆形封面，建议前往「品牌中心」一键出图。'}
+            </li>
+          </ul>
+          <div class="igp-quick-actions">
+            <button class="btn btn-primary btn-sm" onclick="if(CURRENT_PROJECT){switchView('studio');switchStudioTab('canvas');openMoodboardModal();}else{toast('请先选择一期计划');}">拼一张 3×3 情绪板</button>
+            <button class="btn btn-soft btn-sm" onclick="switchView('brandkit');setTimeout(()=>byId('hlKitCard')?.scrollIntoView({behavior:'smooth',block:'center'}),60)">生成头像与 Highlights 圆标</button>
+            <button class="btn btn-ghost btn-sm" onclick="if(CURRENT_PROJECT){switchView('studio');switchStudioTab('canvas');}else{toast('请先选择一期计划');}">调整当期美学预设</button>
+          </div>
+        </div>
+      </aside>
+    </div>`;
+}
+
+function onIgGridDragStart(e, pid) {
+  IG_GRID_DRAG_ID = pid;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', pid);
+  e.currentTarget.classList.add('dragging');
+}
+function onIgGridDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  e.currentTarget.classList.add('drag-over');
+}
+function onIgGridDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+function onIgGridDragEnd(e) {
+  IG_GRID_DRAG_ID = null;
+  document.querySelectorAll('#igPlannerGrid .igp-cell').forEach(el => el.classList.remove('dragging', 'drag-over'));
+}
+async function onIgGridDrop(e, targetPid) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const fromPid = IG_GRID_DRAG_ID || e.dataTransfer.getData('text/plain');
+  if (!fromPid || fromPid === targetPid || !ACTIVE_BRAND) return;
+  const ordered = _sortedIgGridProjects().map(p => p.id);
+  const fromIdx = ordered.indexOf(fromPid);
+  const toIdx = ordered.indexOf(targetPid);
+  if (fromIdx < 0 || toIdx < 0) return;
+  ordered.splice(fromIdx, 1);
+  ordered.splice(toIdx, 0, fromPid);
+  const swapDates = !!byId('igSwapDatesChk')?.checked;
+  try {
+    const res = await api(`/api/brands/${encodeURIComponent(ACTIVE_BRAND.id)}/grid_reorder`, {
+      method: 'POST',
+      body: JSON.stringify({ project_ids: ordered, swap_dates: swapDates }),
+    });
+    if (res?.projects) {
+      PROJECTS = res.projects.sort((a, b) => (a.issue_no || 0) - (b.issue_no || 0));
+      renderProjectViews();
+      renderWeek();
+      toast(swapDates ? '已更新 IG 主页顺序并同步排期日期' : '已更新 IG 主页视觉顺序');
+    }
+  } catch (err) {
+    toast('保存顺序失败：' + friendlyError(err));
+  }
+}
+
+async function quickSwitchGridAesthetic(pid, nextPreset) {
+  try {
+    await api(`/api/projects/${encodeURIComponent(pid)}/aesthetic`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        aesthetic_preset: nextPreset,
+        dual_track_ig_clean: nextPreset === 'editorial_minimal',
+      }),
+    });
+    const hit = PROJECTS.find(p => p.id === pid);
+    if (hit) hit.aesthetic_preset = nextPreset;
+    if (CURRENT_PROJECT?.id === pid) {
+      CURRENT_PROJECT.aesthetic_preset = nextPreset;
+      CURRENT_PROJECT.dual_track_ig_clean = nextPreset === 'editorial_minimal';
+      if (savedProject) savedProject.aesthetic_preset = nextPreset;
+    }
+    renderIgFeedGridPlanner();
+    toast(nextPreset === 'editorial_minimal' ? '已切换为极简画报风格' : '已切换为纪实工程风格');
+  } catch (err) {
+    toast('切换失败：' + friendlyError(err));
+  }
+}
